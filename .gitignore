@@ -1,0 +1,8 @@
+# macOS
+.DS_Store
+
+# eval outputs
+eval/results/
+
+# local overrides
+*.local.*

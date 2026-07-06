@@ -1,0 +1,11 @@
+{
+  "name": "airloom",
+  "owner": { "name": "Matthew Beckerleg" },
+  "plugins": [
+    {
+      "name": "airloom",
+      "source": "./",
+      "description": "Orchestrator-gates-local-workers toolkit for a 24GB M5 MacBook Air: rigor policies, subagent contract, deterministic gates, eval harness, and the conduct/brief/gate/mentor skills."
+    }
+  ]
+}

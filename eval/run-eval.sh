@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# airloom eval — run the task set against local workers, gate everything gateable,
+# produce a scorecard. This is how "is my local model good enough?" becomes a number.
+#
+#   ./run-eval.sh [--only NN] [--role-override role]
+#
+# Task file format (eval/tasks/*.md):
+#   #> role: fast|coder|reviewer|heavy
+#   #> gate: csharp-snippet|docker|k8s|json|grep|none
+#   #> gate_args: <gate-specific: json paths csv, grep pattern, ...>
+#   #> contract: yes|no
+#   #> timeout: seconds
+#   <blank line, then the brief body>
+#
+# Honest accounting (policy/rigor.md §11): gates that can't run report SKIP,
+# and SKIP is counted separately from PASS — a skipped gate is not a green gate.
+set -uo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(dirname "$HERE")"
+BRIDGE="$ROOT/bridge/ollama-task.sh"
+GATES="$ROOT/gates"
+
+only=""; role_override=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --only) only="${2:?}"; shift 2 ;;
+    --role-override) role_override="${2:?}"; shift 2 ;;
+    *) echo "usage: run-eval.sh [--only NN] [--role-override role]" >&2; exit 64 ;;
+  esac
+done
+
+stamp="$(date +%Y%m%d-%H%M%S)"
+RES="$HERE/results/$stamp"
+mkdir -p "$RES"
+SCORE="$RES/scorecard.md"
+{
+  echo "# airloom eval — $stamp"
+  echo
+  echo "| task | role | transport | conformance | gate | tok/s | wall(s) |"
+  echo "|---|---|---|---|---|---|---|"
+} > "$SCORE"
+
+pass=0; fail=0; skip=0; nogate=0; terr=0; total=0
+
+for f in "$HERE"/tasks/*.md; do
+  [ -f "$f" ] || continue
+  name="$(basename "$f" .md)"
+  if [ -n "$only" ]; then case "$name" in "$only"*) ;; *) continue ;; esac; fi
+  total=$((total+1))
+
+  hdr() { sed -n "s/^#> $1: *//p" "$f" | head -1; }
+  role="$(hdr role)"; gate="$(hdr gate)"; gate_args="$(hdr gate_args)"
+  contract="$(hdr contract)"; timeout="$(hdr timeout)"
+  [ -n "$role_override" ] && role="$role_override"
+  : "${role:=coder}" "${gate:=none}" "${contract:=yes}" "${timeout:=420}"
+
+  echo "==> $name  (role=$role gate=$gate)"
+  cflag=""; [ "$contract" = "yes" ] && cflag="--contract"
+
+  grep -v '^#>' "$f" | "$BRIDGE" run --role "$role" --brief - --task-id "$name" \
+      --timeout "$timeout" $cflag > "$RES/$name.json"
+  brc=$?
+  transport="$(jq -r '.transport' "$RES/$name.json" 2>/dev/null || echo parse_error)"
+  conformance="$(jq -r '.conformance' "$RES/$name.json" 2>/dev/null || echo -)"
+  toks="$(jq -r '.metrics.tok_s // 0' "$RES/$name.json" 2>/dev/null || echo 0)"
+  wall="$(jq -r '.metrics.wall_s // 0' "$RES/$name.json" 2>/dev/null || echo 0)"
+
+  if [ "$transport" != "ok" ]; then
+    terr=$((terr+1))
+    echo "| $name | $role | **$transport** | - | - | - | $wall |" >> "$SCORE"
+    echo "    transport: $transport (rc=$brc) — see $RES/$name.json"
+    continue
+  fi
+
+  # Artifact = contract.output when present, else raw_output; then prefer the
+  # first fenced code block if the worker wrapped it despite instructions.
+  jq -r 'if (.contract != null and (.contract.output // "") != "") then .contract.output else .raw_output end' \
+    "$RES/$name.json" > "$RES/$name.raw"
+  awk 'f&&/^```/{exit} f{print} /^```/{f=1}' "$RES/$name.raw" > "$RES/$name.fenced"
+  if [ -s "$RES/$name.fenced" ]; then cp "$RES/$name.fenced" "$RES/$name.artifact"
+  else cp "$RES/$name.raw" "$RES/$name.artifact"; fi
+
+  gstatus="-"
+  case "$gate" in
+    none) gstatus="n/a"; nogate=$((nogate+1)) ;;
+    csharp-snippet)
+      cp -R "$ROOT/eval/fixtures/EvalProj" "$RES/$name.proj"
+      cp "$RES/$name.artifact" "$RES/$name.proj/Generated.cs"
+      g="$("$GATES/csharp.sh" "$RES/$name.proj" 2>&1)" ;;
+    docker)  # lint-only by default in evals (full builds pull GB-scale base images);
+             # AIRLOOM_EVAL_DOCKER_BUILD=1 to build for real
+      g="$(AIRLOOM_GATE_DOCKER_BUILD="${AIRLOOM_EVAL_DOCKER_BUILD:-0}" "$GATES/docker.sh" "$RES/$name.artifact" 2>&1)" ;;
+    k8s)    g="$("$GATES/k8s.sh" "$RES/$name.artifact" 2>&1)" ;;
+    json)   g="$("$GATES/json.sh" "$RES/$name.artifact" ${gate_args:+"$gate_args"} 2>&1)" ;;
+    grep)
+      if head -1 "$RES/$name.artifact" | grep -qE "$gate_args"; then
+        g='{"gate":"grep","status":"PASS","detail":"first line matches required pattern"}'
+      else
+        g="$(jq -n --arg d "first line does not match pattern: $gate_args" '{gate:"grep",status:"FAIL",detail:$d}')"
+      fi ;;
+    *) g="$(jq -n --arg k "$gate" '{gate:$k,status:"SKIP",detail:"unknown gate kind in task header"}')" ;;
+  esac
+
+  if [ "$gate" != "none" ]; then
+    printf '%s\n' "$g" > "$RES/$name.gate.json"
+    gstatus="$(printf '%s' "$g" | jq -r '.status // "SKIP"' 2>/dev/null || echo SKIP)"
+    case "$gstatus" in
+      PASS) pass=$((pass+1)) ;;
+      FAIL) fail=$((fail+1)) ;;
+      *)    skip=$((skip+1)) ;;
+    esac
+  fi
+
+  echo "| $name | $role | ok | $conformance | $gstatus | $toks | $wall |" >> "$SCORE"
+  echo "    conformance=$conformance gate=$gstatus (${toks} tok/s, ${wall}s)"
+done
+
+{
+  echo
+  echo "**Gated:** $pass PASS · $fail FAIL · $skip SKIP (skips = missing tools, NOT successes)"
+  echo "**Ungated (orchestrator judgment needed):** $nogate · **Transport errors:** $terr · **Total tasks:** $total"
+  echo
+  echo "Reading this: bounce-rate >50% on a task class means that class is above this"
+  echo "tier's ceiling — reroute it (policy/orchestrator.md routing table), don't retry harder."
+} >> "$SCORE"
+
+echo
+echo "Scorecard: $SCORE"
+cat "$SCORE"

@@ -1,0 +1,7 @@
+{
+  "name": "airloom",
+  "version": "0.1.0",
+  "description": "Wring frontier-grade rigor from small local models on a 24GB MacBook Air: orchestrator policy, worker contract, deterministic gates, delegation skills, and safety hooks.",
+  "author": { "name": "Matthew Beckerleg" },
+  "license": "MIT"
+}
