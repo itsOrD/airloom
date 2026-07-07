@@ -28,19 +28,29 @@
 set -uo pipefail
 
 HOST="${AIRLOOM_OLLAMA_HOST:-http://localhost:11434}"
-MIN_FREE_PCT="${AIRLOOM_MIN_FREE_PCT:-25}"
+MIN_FREE_PCT="${AIRLOOM_MIN_FREE_PCT:-30}"
 
 usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 64; }
 command -v jq >/dev/null 2>&1 || { echo "ollama-task.sh requires jq (brew install jq)" >&2; exit 64; }
 
 json_escape() { jq -Rs .; }   # stdin -> JSON string
 
+# macOS memory state, verified against XNU source (kern_memorystatus_notify.c):
+# kern.memorystatus_vm_pressure_level returns dispatch-style 1=normal / 2=warn /
+# 4=critical; kern.memorystatus_level is the system-wide free percentage
+# (includes purgeable — tracks real pressure better than raw free RAM).
+# Non-macOS or missing sysctls: fall back to permissive values, loudly.
+pressure_level() {
+  p="$(sysctl -n kern.memorystatus_vm_pressure_level 2>/dev/null)"
+  [ -n "$p" ] || { echo "warn: pressure sysctl unavailable; assuming normal" >&2; p=1; }
+  printf '%s' "$p"
+}
 free_pct() {
-  # macOS: "System-wide memory free percentage: 63%" — includes purgeable/cache,
-  # so it tracks pressure better than raw free RAM. Falls back to 100 (= don't block)
-  # on non-macOS, and says so on stderr rather than silently guessing.
-  p="$(memory_pressure 2>/dev/null | awk -F': ' '/memory free percentage/ {gsub(/[% ]/,"",$2); print $2; exit}')"
-  if [ -z "$p" ]; then echo "warn: memory_pressure unavailable; skipping RAM check" >&2; p=100; fi
+  p="$(sysctl -n kern.memorystatus_level 2>/dev/null)"
+  if [ -z "$p" ]; then
+    p="$(memory_pressure 2>/dev/null | awk -F': ' '/memory free percentage/ {gsub(/[% ]/,"",$2); print $2; exit}')"
+  fi
+  if [ -z "$p" ]; then echo "warn: no free-memory source; skipping RAM check" >&2; p=100; fi
   printf '%s' "$p"
 }
 
@@ -73,14 +83,17 @@ health)
   fi ;;
 
 preflight)
-  p="$(free_pct)"; up=false; ollama_up && up=true
+  p="$(free_pct)"; lvl="$(pressure_level)"; up=false; ollama_up && up=true
   ok=true; reason=""
   [ "$up" = "false" ] && { ok=false; reason="ollama unreachable at $HOST"; }
+  if [ "$lvl" != "1" ]; then
+    ok=false; reason="${reason:+$reason; }memory pressure level $lvl (1=normal 2=warn 4=critical) — macOS is already compressing/swapping; do not load a model now."
+  fi
   if [ "$p" -lt "$MIN_FREE_PCT" ] 2>/dev/null; then
     ok=false; reason="${reason:+$reason; }memory free ${p}% < ${MIN_FREE_PCT}% floor — a model load now risks a swap-storm (Teams will feel it). Close apps or route this task to a hosted tier."
   fi
-  jq -n --argjson ok "$ok" --arg free_pct "$p" --argjson ollama "$up" --arg reason "$reason" \
-    '{ok:$ok, free_pct:($free_pct|tonumber? // 100), ollama:$ollama, reason:$reason}'
+  jq -n --argjson ok "$ok" --arg free_pct "$p" --arg lvl "$lvl" --argjson ollama "$up" --arg reason "$reason" \
+    '{ok:$ok, free_pct:($free_pct|tonumber? // 100), pressure_level:($lvl|tonumber? // 1), ollama:$ollama, reason:$reason}'
   [ "$ok" = "true" ] || exit 2 ;;
 
 run)

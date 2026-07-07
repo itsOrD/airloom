@@ -1,0 +1,923 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>airloom field guide — local models on a 24GB Air</title>
+<style>
+/* ============ tokens ============ */
+:root{
+  --ground:#EDEEF2; --panel:#FFFFFF; --panel2:#F6F7FA;
+  --ink:#1E2230; --ink2:#4A5065; --muted:#7A8095; --line:#D8DAE3;
+  --accent:#B4642A; --accent-ink:#9A5423; --accent-soft:#F3E4D6;
+  --c-reserve:#5E6FB8; --c-apps:#129490; --c-weights:#C06F2E; --c-kv:#96569E; --c-free:#9AA0AD;
+  --good:#3E7D4E; --warn:#A87B18; --crit:#B03A30;
+  --good-soft:#E4EFE7; --warn-soft:#F5EBD4; --crit-soft:#F5DFDD;
+  --shadow:0 1px 2px rgba(30,34,48,.06),0 8px 24px rgba(30,34,48,.07);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#12141D; --panel:#1A1D2A; --panel2:#161925;
+    --ink:#D9DCE6; --ink2:#A6ABC0; --muted:#767C93; --line:#2B2F40;
+    --accent:#D98E4A; --accent-ink:#D98E4A; --accent-soft:#33261A;
+    --c-reserve:#7D8CD6; --c-apps:#2FA39C; --c-weights:#C67C3D; --c-kv:#B473BC; --c-free:#5A6072;
+    --good:#66A876; --warn:#C9A24C; --crit:#CD6B62;
+    --good-soft:#1D2A20; --warn-soft:#2C2617; --crit-soft:#2E1D1B;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);
+  }
+}
+:root[data-theme="light"]{
+  --ground:#EDEEF2; --panel:#FFFFFF; --panel2:#F6F7FA;
+  --ink:#1E2230; --ink2:#4A5065; --muted:#7A8095; --line:#D8DAE3;
+  --accent:#B4642A; --accent-ink:#9A5423; --accent-soft:#F3E4D6;
+  --c-reserve:#5E6FB8; --c-apps:#129490; --c-weights:#C06F2E; --c-kv:#96569E; --c-free:#9AA0AD;
+  --good:#3E7D4E; --warn:#A87B18; --crit:#B03A30;
+  --good-soft:#E4EFE7; --warn-soft:#F5EBD4; --crit-soft:#F5DFDD;
+  --shadow:0 1px 2px rgba(30,34,48,.06),0 8px 24px rgba(30,34,48,.07);
+}
+:root[data-theme="dark"]{
+  --ground:#12141D; --panel:#1A1D2A; --panel2:#161925;
+  --ink:#D9DCE6; --ink2:#A6ABC0; --muted:#767C93; --line:#2B2F40;
+  --accent:#D98E4A; --accent-ink:#D98E4A; --accent-soft:#33261A;
+  --c-reserve:#7D8CD6; --c-apps:#2FA39C; --c-weights:#C67C3D; --c-kv:#B473BC; --c-free:#5A6072;
+  --good:#66A876; --warn:#C9A24C; --crit:#CD6B62;
+  --good-soft:#1D2A20; --warn-soft:#2C2617; --crit-soft:#2E1D1B;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);
+}
+
+/* ============ base ============ */
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{animation:none!important;transition:none!important} }
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:Charter,Georgia,'Times New Roman',serif;
+  font-size:17px; line-height:1.6;
+}
+h1,h2,h3,h4,.disp{ font-family:'Avenir Next',Avenir,Futura,Verdana,sans-serif; }
+code,pre,.mono{ font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace; font-variant-numeric:tabular-nums; }
+h1{font-size:clamp(2rem,5vw,3.1rem);line-height:1.08;margin:.2em 0;font-weight:600;text-wrap:balance}
+h2{font-size:1.5rem;margin:0 0 .5rem;font-weight:600;text-wrap:balance}
+h3{font-size:1.06rem;margin:1.2em 0 .4em;font-weight:600}
+p{max-width:66ch}
+a{color:var(--accent-ink)}
+.eyebrow{
+  font-family:'Avenir Next',Avenir,sans-serif;font-size:.72rem;font-weight:600;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--accent-ink);
+}
+.wrap{max-width:1020px;margin:0 auto;padding:0 20px}
+section{padding:44px 0 12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:22px 24px;box-shadow:var(--shadow)}
+.panel + .panel{margin-top:16px}
+.note{font-size:.86rem;color:var(--muted);max-width:75ch}
+.pill{display:inline-block;padding:.14em .7em;border-radius:99px;font-family:'Avenir Next',Avenir,sans-serif;font-size:.8rem;font-weight:600}
+.pill.good{background:var(--good-soft);color:var(--good)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.crit{background:var(--crit-soft);color:var(--crit)}
+button{
+  font-family:'Avenir Next',Avenir,sans-serif;font-size:.88rem;font-weight:600;
+  background:var(--panel2);color:var(--ink);border:1px solid var(--line);
+  border-radius:8px;padding:.45em 1em;cursor:pointer;
+}
+button:hover{border-color:var(--accent)}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+select,input[type=range]{accent-color:var(--accent)}
+select{font:inherit;font-size:.9rem;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:.3em .5em}
+table{border-collapse:collapse;font-size:.9rem;width:100%}
+th{font-family:'Avenir Next',Avenir,sans-serif;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);text-align:left}
+th,td{padding:.45em .8em .45em 0;border-bottom:1px solid var(--line)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+details{border:1px solid var(--line);border-radius:8px;padding:.5em .9em;margin:.4em 0;background:var(--panel)}
+summary{cursor:pointer;font-family:'Avenir Next',Avenir,sans-serif;font-weight:600;font-size:.92rem}
+dfn{font-style:normal;font-weight:700}
+
+/* ============ nav ============ */
+nav.toc{
+  position:sticky;top:0;z-index:50;background:var(--ground);
+  border-bottom:1px solid var(--line);
+  padding:8px 0;
+}
+nav.toc .wrap{display:flex;gap:6px;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch}
+nav.toc a{
+  font-family:'Avenir Next',Avenir,sans-serif;font-size:.78rem;font-weight:600;text-decoration:none;
+  color:var(--ink2);padding:.3em .75em;border-radius:99px;border:1px solid transparent;
+}
+nav.toc a:hover{color:var(--accent-ink);border-color:var(--line)}
+
+/* ============ hero ============ */
+header.hero{padding:56px 0 8px}
+header.hero .thesis{font-size:1.16rem;max-width:60ch;color:var(--ink2)}
+#loom{width:100%;height:110px;display:block;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
+.heronote{font-size:.78rem;color:var(--muted);margin-top:6px}
+
+/* ============ controls & sim ============ */
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px 22px;margin:14px 0 6px}
+.ctl label{display:block;font-family:'Avenir Next',Avenir,sans-serif;font-size:.72rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);margin-bottom:4px}
+.ctl .val{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.85rem;color:var(--accent-ink);margin-left:.4em}
+.ctl input[type=range]{width:100%}
+.membar{display:flex;height:44px;border-radius:7px;overflow:hidden;background:var(--panel2);border:1px solid var(--line);margin:14px 0 4px}
+.membar .seg{position:relative;min-width:2px;border-right:2px solid var(--panel);transition:width .25s ease}
+.membar .seg:last-child{border-right:none}
+.membar .seg.reserve{background:var(--c-reserve)}
+.membar .seg.apps{background:var(--c-apps)}
+.membar .seg.weights{background:var(--c-weights)}
+.membar .seg.overhead{background:var(--c-weights);opacity:.55}
+.membar .seg.kv{background:var(--c-kv)}
+.membar .seg.free{background:transparent}
+.membar .seg.over{background:repeating-linear-gradient(45deg,var(--crit),var(--crit) 6px,transparent 6px,transparent 10px)}
+.scale{display:flex;justify-content:space-between;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.72rem;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:10px 18px;margin:10px 0 2px;font-size:.84rem}
+.legend .key{display:inline-flex;align-items:center;gap:6px;color:var(--ink2)}
+.legend .sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+.readout{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:14px}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+.stat .k{font-family:'Avenir Next',Avenir,sans-serif;font-size:.68rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.stat .v{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:1.25rem;margin-top:2px}
+.formula{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 16px;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.86rem;overflow-x:auto;white-space:nowrap}
+.tip{
+  position:fixed;pointer-events:none;z-index:99;background:var(--ink);color:var(--ground);
+  font-family:'Avenir Next',Avenir,sans-serif;font-size:.78rem;padding:.4em .7em;border-radius:6px;
+  opacity:0;transform:translateY(4px);transition:opacity .12s;max-width:260px;
+}
+.tip.show{opacity:1}
+
+/* ============ quant ============ */
+.qgrid{display:grid;grid-template-columns:1fr;gap:8px}
+.qbar{height:30px;border-radius:6px;background:var(--c-weights);transition:width .2s ease}
+.qual{display:flex;gap:5px;align-items:center}
+.qdot{width:11px;height:11px;border-radius:50%;background:var(--line)}
+.qdot.on{background:var(--good)}
+.decoder{display:flex;gap:4px;flex-wrap:wrap;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:1.35rem;margin:10px 0}
+.decoder span{padding:.15em .35em;border-radius:6px;border:1px dashed var(--line);cursor:default}
+.decoder span:hover{border-color:var(--accent);background:var(--accent-soft)}
+.knee{border-left:3px solid var(--accent);padding-left:12px;margin:12px 0;font-size:.95rem}
+
+/* ============ thermal / charts ============ */
+.chart{width:100%;height:240px;display:block}
+.chartpanel{position:relative}
+.modes{display:flex;gap:8px;margin-bottom:8px}
+.modes button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* ============ loop stepper ============ */
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
+.fnode{
+  font-family:'Avenir Next',Avenir,sans-serif;font-size:.82rem;font-weight:600;
+  border:1.5px solid var(--line);border-radius:8px;padding:.5em .9em;background:var(--panel2);color:var(--ink2);
+}
+.fnode.active{border-color:var(--accent);color:var(--accent-ink);background:var(--accent-soft)}
+.farrow{color:var(--muted);font-size:.9rem}
+.journal{
+  background:var(--panel2);border:1px solid var(--line);border-radius:8px;min-height:120px;
+  font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.8rem;padding:12px 16px;
+  white-space:pre-wrap;overflow-x:auto;
+}
+.jline{opacity:0;animation:fadein .4s forwards}
+@keyframes fadein{to{opacity:1}}
+
+/* ============ cards ============ */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;box-shadow:var(--shadow)}
+.card h3{margin-top:0}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin:.6em 0}
+.badge{font-family:'Avenir Next',Avenir,sans-serif;font-size:.68rem;font-weight:600;letter-spacing:.04em;padding:.2em .6em;border-radius:99px;border:1px solid var(--line);color:var(--ink2)}
+.badge.yes{background:var(--good-soft);color:var(--good);border-color:transparent}
+.badge.no{background:var(--crit-soft);color:var(--crit);border-color:transparent}
+.badge.meh{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+
+/* ============ glossary & quiz ============ */
+#gfilter{width:100%;max-width:420px;font:inherit;font-size:.95rem;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:.5em .9em;margin:8px 0 14px}
+.qz{max-width:640px}
+.qzcard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:26px 28px;box-shadow:var(--shadow);min-height:170px}
+.qzcard .q{font-size:1.12rem;font-weight:400}
+.qzcard .a{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line);color:var(--ink2)}
+.qzrow{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center}
+.qzscore{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.85rem;color:var(--muted);margin-left:auto}
+
+footer{padding:40px 0 60px;color:var(--muted);font-size:.86rem}
+footer .wrap{border-top:1px solid var(--line);padding-top:20px}
+.est{color:var(--warn);font-size:.78rem;font-family:'Avenir Next',Avenir,sans-serif;font-weight:600}
+</style>
+</head>
+<body>
+
+<nav class="toc" aria-label="Sections"><div class="wrap">
+  <a href="#machine">01 the machine</a>
+  <a href="#quant">02 quantization</a>
+  <a href="#kv">03 KV cache</a>
+  <a href="#thermal">04 thermals</a>
+  <a href="#loop">05 the loop</a>
+  <a href="#harness">06 harnesses</a>
+  <a href="#roster">07 roster</a>
+  <a href="#gloss">08 glossary</a>
+  <a href="#quiz">09 quiz</a>
+  <a href="#talk">10 talking points</a>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <div class="eyebrow">airloom field guide</div>
+  <h1>One strong model conducts.<br>Small local models do the typing.</h1>
+  <p class="thesis">How to run frontier-grade agent work on a fanless 24&nbsp;GB MacBook&nbsp;Air:
+  a cloud orchestrator, local workers over Ollama, deterministic gates — and the physics
+  (RAM, KV&nbsp;cache, quantization, heat) that decide what actually fits. Everything interactive below is the real arithmetic.</p>
+  <canvas id="loom" aria-label="Decorative animation: worker threads passing through a quality gate; green threads pass, red threads bounce back"></canvas>
+  <div class="heronote">Threads = worker tasks entering the gate. Most pass; the loop sends the rest back. That's the whole system.</div>
+</div></header>
+
+<!-- ============ 01 machine ============ -->
+<section id="machine"><div class="wrap">
+  <div class="eyebrow">01</div>
+  <h2>The machine you actually have</h2>
+  <p>Apple Silicon has <dfn>unified memory</dfn>: CPU and GPU share one pool, so a local model
+  competes for RAM with Teams, Outlook, and your browser — there is no separate VRAM to hide in.
+  The whole game is one stacked bar. Drag the controls; the bar is computed live from real formulas
+  (weights + KV cache + overhead vs your 24&nbsp;GB).</p>
+
+  <div class="panel">
+    <div class="controls">
+      <div class="ctl"><label for="m-model">Model</label>
+        <select id="m-model"></select></div>
+      <div class="ctl"><label for="m-quant">Weight quantization <span class="val" id="v-quant"></span></label>
+        <select id="m-quant">
+          <option value="q4">Q4_K_M (~4.7 bits, the knee)</option>
+          <option value="q8">Q8_0 (8 bits, near-lossless)</option>
+          <option value="f16">FP16 (full precision)</option>
+        </select></div>
+      <div class="ctl"><label for="m-ctx">Context length <span class="val" id="v-ctx"></span></label>
+        <input type="range" id="m-ctx" min="0" max="3" step="1" value="1"></div>
+      <div class="ctl"><label for="m-slots">Parallel slots <span class="val" id="v-slots"></span></label>
+        <input type="range" id="m-slots" min="1" max="4" step="1" value="2"></div>
+      <div class="ctl"><label for="m-kvq">KV cache precision</label>
+        <select id="m-kvq"><option value="0.5">q8_0 (halved — recommended)</option><option value="1">f16 (full)</option></select></div>
+      <div class="ctl"><label for="m-apps">Your apps (Teams+Outlook+browser+IDE) <span class="val" id="v-apps"></span></label>
+        <input type="range" id="m-apps" min="3" max="12" step="0.5" value="6.5"></div>
+    </div>
+
+    <div class="membar" id="membar" role="img" aria-label="Stacked memory budget bar"></div>
+    <div class="scale"><span>0</span><span>6</span><span>12</span><span>18</span><span>24 GB</span></div>
+    <div class="legend" id="memlegend"></div>
+
+    <div class="readout">
+      <div class="stat"><div class="k">Weights</div><div class="v" id="r-weights">–</div></div>
+      <div class="stat"><div class="k">KV cache (all slots)</div><div class="v" id="r-kv">–</div></div>
+      <div class="stat"><div class="k">Free headroom</div><div class="v" id="r-free">–</div></div>
+      <div class="stat"><div class="k">Verdict</div><div class="v" id="r-verdict">–</div></div>
+    </div>
+    <h3>The KV arithmetic, live</h3>
+    <div class="formula" id="kvformula">–</div>
+    <details><summary>Table view of this bar</summary><div class="tablewrap"><table id="memtable"></table></div></details>
+    <p class="note">macOS + IT reserve is modeled at 7&nbsp;GB (your machine pins 6–8). Runtime overhead
+    (~0.8&nbsp;GB for the inference server's buffers) is an estimate. Weight sizes marked
+    <span class="est">~est</span> are computed from parameter count × bits; exact Ollama download
+    sizes vary a few hundred MB.</p>
+  </div>
+</div></section>
+
+<!-- ============ 02 quant ============ -->
+<section id="quant"><div class="wrap">
+  <div class="eyebrow">02</div>
+  <h2>Quantization: the one lever that decides what fits</h2>
+  <p>A model is billions of learned numbers (<dfn>weights</dfn>). Training stores each in 16 bits;
+  <dfn>quantization</dfn> re-encodes them in fewer bits. Size falls almost linearly; quality falls
+  slowly — then falls off a cliff below ~4 bits. Drag the slider.</p>
+
+  <div class="panel">
+    <div class="controls">
+      <div class="ctl"><label for="q-model">Model</label><select id="q-model"></select></div>
+      <div class="ctl" style="grid-column:span 2"><label for="q-bits">Bits per weight <span class="val" id="v-bits"></span></label>
+        <input type="range" id="q-bits" min="0" max="6" step="1" value="2"></div>
+    </div>
+    <div class="qgrid">
+      <div><div class="qbar" id="qbar" style="width:40%"></div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <span class="mono" id="q-size">–</span>
+        <span class="qual" id="q-qual" aria-label="qualitative quality"></span>
+      </div>
+    </div>
+    <div class="knee" id="q-note">–</div>
+
+    <h3>Reading a quant name</h3>
+    <div class="decoder">
+      <span data-tip="Q = quantized">Q</span><span data-tip="≈4 bits per weight (actually ~4.5–4.8 effective, because important weights keep more)">4</span><span data-tip="K = k-quant method: weights grouped in blocks, each block gets its own scale — smarter than naive rounding">_K</span><span data-tip="M = medium variant. S(mall) squeezes harder, L(arge) keeps more precision in attention layers">_M</span>
+    </div>
+    <p class="note">Hover each part. When a colleague asks "what quant?", the answer
+    "Q4_K_M — four-and-a-half-bit k-quants, the accuracy/size knee" is the whole story in one line.
+    Below Q4: quality degrades visibly for code. Q8_0: use it when you have the RAM to spare.
+    Same idea applies to the KV cache (section 03) — cache entries are numbers too and compress the same way.</p>
+  </div>
+</div></section>
+
+<!-- ============ 03 kv ============ -->
+<section id="kv"><div class="wrap">
+  <div class="eyebrow">03</div>
+  <h2>KV cache: your memory tax on context</h2>
+  <p>While generating, a model caches a <dfn>key</dfn> and <dfn>value</dfn> vector for every token
+  it has seen, in every layer — so it doesn't re-read the whole conversation per new token. That's
+  the <dfn>KV cache</dfn>, and it's the part of your RAM bill most people can't predict. The formula
+  is just multiplication:</p>
+  <div class="panel">
+    <div class="formula">KV bytes = 2 <em>(K and V)</em> × layers × KV-heads × head-dim × bytes-per-value × context × slots</div>
+    <h3>Why "bigger model = bigger cache" is wrong</h3>
+    <p>The cache depends on <b>layers × KV-heads × head-dim</b> — architecture, not parameter count.
+    Modern models use <dfn>GQA</dfn> (grouped-query attention): many query heads share a few KV heads,
+    shrinking the cache 4-8×. Compare the roster:</p>
+    <div class="tablewrap"><table id="kvtable">
+      <thead><tr><th>Model</th><th>Attention pattern</th><th class="num">KV per token</th><th class="num">at 8K ctx × 2 slots, q8_0</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="note">Constants verified against each model's config.json (July 2026;
+    <span class="est">~est</span> = unverified). The 2026 twist: <b>hybrid-attention models</b>
+    (Qwen3.5, Gemma&nbsp;4) grow KV on only a handful of layers — that's how a 9B ends up with a
+    <em>sixth</em> of a 14B's per-token cache and why huge contexts got cheap. Three knobs control the
+    whole tax: context length, parallel slots, cache precision (<code>OLLAMA_KV_CACHE_TYPE=q8_0</code>
+    halves it; needs flash attention, which Ollama's engine allowlists per-architecture — qwen3*/gemma
+    yes, older qwen2.5 <em>maybe not</em>: check the server log, or budget f16 for the coder roles).
+    Set those and the KV cache stops being scary — weights dominate on a 24&nbsp;GB machine.
+    You were probably overthinking it.</p>
+  </div>
+</div></section>
+
+<!-- ============ 04 thermal ============ -->
+<section id="thermal"><div class="wrap">
+  <div class="eyebrow">04</div>
+  <h2>The fanless reality: better than the internet says — if you stay small</h2>
+  <p>The Air has no fan, and two different physics limits get conflated. <b>Heat:</b> the measured
+  sustained-GPU loss on an M5 Air is ~23% (stress-test data) — but <em>7-8B models barely trigger it at
+  all</em>; they don't saturate the thermal envelope. The 20&nbsp;GB-class models are the ones reported
+  losing 20-40% on marathons. <b>Bandwidth:</b> decode speed is memory-bound — 153&nbsp;GB/s divided by
+  ~4.7&nbsp;GB of weights ≈ <span class="mono">30 tok/s</span> ceiling for the 7B workhorse, throttled
+  or not. Anyone quoting 50+ tok/s for a dense 8B on a base M5 is quoting a different machine.</p>
+  <div class="panel chartpanel">
+    <div class="modes" role="group" aria-label="workload shape">
+      <button id="t-marathon" aria-pressed="true">20 GB-class model · 40-min marathon</button>
+      <button id="t-bursts" aria-pressed="false">7B workhorse · burst-sized tasks</button>
+    </div>
+    <canvas id="thermchart" class="chart" aria-label="Line chart of tokens per second over time"></canvas>
+    <details><summary>Table view</summary><div class="tablewrap"><table id="thermtable"></table></div></details>
+    <p class="note">Marathon curve shaped to the published 20&nbsp;GB-class reports (~8 tok/s peak →
+    ~5 sustained, onset ≈10 min; LLM-specific Air data is directional, not lab-grade — the ~23% GPU
+    stress-test figure is the solid number). Burst curve: the 7B workhorse rides its ~30 tok/s bandwidth
+    ceiling with no measurable throttle. Moral: on this machine, staying small isn't just a RAM decision —
+    it buys out of the thermal problem entirely.</p>
+  </div>
+</div></section>
+
+<!-- ============ 05 loop ============ -->
+<section id="loop"><div class="wrap">
+  <div class="eyebrow">05</div>
+  <h2>The loop that buys quality back</h2>
+  <p>A 7-8B model is a pathological overclaimer — it will report success whether or not it succeeded.
+  You don't fix that with prompts. You fix it with a loop where <b>un-rigorous work cannot exit</b>:
+  briefs with checkable criteria in, deterministic gates out, a strong model holding the verdict, and
+  a hard escalation ladder so nothing doom-loops. Step through a real dispatch:</p>
+  <div class="panel">
+    <div class="flow" id="flownodes">
+      <span class="fnode" data-n="0">brief</span><span class="farrow">→</span>
+      <span class="fnode" data-n="1">preflight</span><span class="farrow">→</span>
+      <span class="fnode" data-n="2">local worker</span><span class="farrow">→</span>
+      <span class="fnode" data-n="3">gates</span><span class="farrow">→</span>
+      <span class="fnode" data-n="4">orchestrator verdict</span>
+    </div>
+    <div class="qzrow" style="margin:0 0 12px">
+      <button class="primary" id="loopstep">Step ▸</button>
+      <button id="loopreset">Reset</button>
+      <span class="qzscore" id="loopwhere"></span>
+    </div>
+    <div class="journal" id="journal" aria-live="polite">journal · one line per decision — an interrupted session reconstructs from this alone</div>
+  </div>
+</div></section>
+
+<!-- ============ 06 harness ============ -->
+<section id="harness"><div class="wrap">
+  <div class="eyebrow">06</div>
+  <h2>Seating the orchestrator (work profile: VS Code, no GitHub CLI)</h2>
+  <p>The orchestrator needs a harness that can hold your strongest model <em>and</em> reach local
+  workers. The 2026 field, ranked for a locked-down Enterprise seat (Copilot-hosted Opus is only
+  reachable through Copilot clients — no standalone FOSS tool can borrow that entitlement):</p>
+  <div class="cards" id="harnesscards"></div>
+  <p class="note">Also-rans, honestly: Continue.dev is dead (Cursor acqui-hire, 6/2026), Aider is in
+  maintenance mode, Goose is excellent-but-can't-reach-Copilot (great on the personal machine), Crush
+  is source-available-not-FOSS. Full setup walkthrough with the two day-one verifications:
+  <code>docs/profile-work.md</code> in the repo. On the personal machine this whole question
+  disappears — Claude Code is the harness.</p>
+</div></section>
+
+<!-- ============ 07 roster ============ -->
+<section id="roster"><div class="wrap">
+  <div class="eyebrow">07</div>
+  <h2>The local roster, by role</h2>
+  <p>Roles, not models, are the unit of the system — <code>ollama/models.conf</code> maps each role to a
+  base model and is the only file that changes when the roster upgrades.</p>
+  <div class="panel"><div class="tablewrap"><table id="rostertable">
+    <thead><tr><th>Role</th><th>Class</th><th class="num">Weights @Q4</th><th>Temp/ctx</th><th>Use for</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">fast</td><td>qwen3.5:2b</td><td class="num">2.7 GB</td><td class="mono">0.2 / 8K</td><td>renames, JSON transforms, commit messages, summaries</td><td>can run 2-wide; tiny hybrid KV</td></tr>
+      <tr><td class="mono">coder</td><td>qwen2.5-coder:7b</td><td class="num">4.7 GB</td><td class="mono">0.2 / 8K</td><td>implementation from tight specs, Dockerfiles, manifests</td><td>the default — best published C# (80.3 MultiPL-E) in class</td></tr>
+      <tr><td class="mono">reviewer</td><td>qwen3.5:9b</td><td class="num">6.6 GB</td><td class="mono">0.0 / 16K</td><td>explain/review drafts, fresh-eyes reads</td><td>needs ~8 GB free; never reviews its own author in-context</td></tr>
+      <tr><td class="mono">heavy</td><td>qwen2.5-coder:14b</td><td class="num">9.0 GB</td><td class="mono">0.2 / 8K</td><td>twice-bounced tasks, hardest C# (84.2 — beats its own 32B sibling)</td><td><b>solo only</b> — close the browser, never mid-call; ctx stays 8K (192 KiB/tok KV)</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">A deliberate oddity worth explaining to colleagues: the coder tiers use the
+  <em>older</em> qwen2.5-coder family on purpose. Its known weakness is native tool-calling in agent
+  harnesses — but airloom workers communicate by <b>text brief in, artifact out</b>, so that weakness
+  never fires, and you get to keep the only models in this class with hard published C# numbers. If you
+  embed workers inside an agent harness instead (VS Code custom agents), swap in qwen3.5:4b/9b — the
+  instruction-following and tool-calling stars.
+  And why not the famous 30B MoE coder? A <dfn>mixture-of-experts</dfn> model activates ~3B parameters
+  per token (fast!) but stores all ~30B in RAM (19 GB at Q4) — MoE saves <em>compute</em>, not
+  <em>memory</em>, and memory is this machine's binding constraint. That distinction is the single most
+  expert-sounding sentence in this guide.</p></div>
+</div></section>
+
+<!-- ============ 08 glossary ============ -->
+<section id="gloss"><div class="wrap">
+  <div class="eyebrow">08</div>
+  <h2>Glossary</h2>
+  <input id="gfilter" type="search" placeholder="filter terms…" aria-label="Filter glossary">
+  <div id="glist"></div>
+</div></section>
+
+<!-- ============ 09 quiz ============ -->
+<section id="quiz"><div class="wrap">
+  <div class="eyebrow">09</div>
+  <h2>Quiz yourself before the meeting</h2>
+  <div class="qz">
+    <div class="qzcard">
+      <div class="q" id="qz-q">–</div>
+      <div class="a" id="qz-a" hidden>–</div>
+    </div>
+    <div class="qzrow">
+      <button class="primary" id="qz-reveal">Reveal</button>
+      <button id="qz-got" hidden>Got it</button>
+      <button id="qz-missed" hidden>Missed it</button>
+      <span class="qzscore" id="qz-score"></span>
+    </div>
+  </div>
+</div></section>
+
+<!-- ============ 10 talking points ============ -->
+<section id="talk"><div class="wrap">
+  <div class="eyebrow">10</div>
+  <h2>Ten sentences that sound like expertise (because they are)</h2>
+  <div class="panel"><ol style="max-width:72ch;padding-left:1.2em">
+    <li>"We quantize weights to <b>Q4_K_M</b> — the accuracy-per-gigabyte knee — and the KV cache to q8_0, which is effectively lossless."</li>
+    <li>"On 24&nbsp;GB unified memory the constraint is <b>RAM, not compute</b> — so a 30B MoE doesn't help: MoE thins the compute per token, but all 30B of weights still sit in memory."</li>
+    <li>"KV cache scales with <b>layers × KV-heads × context × concurrent slots</b> — architecture, not parameter count. GQA is why an 8B's cache can undercut a 3B's."</li>
+    <li>"Parallelism for us means <b>slots against one resident model</b> — shared weights, per-slot KV — not multiple models loaded."</li>
+    <li>"Decode is <b>bandwidth-bound</b> — 153 GB/s over ~5 GB of weights caps the workhorse near 30 tok/s — and on the fanless chassis our 7-8B class barely throttles at all; the 20 GB models that lose 20-40% on marathons are the ones we don't run. The orchestrator sizes tasks as <b>bursts</b> anyway."</li>
+    <li>"Local models are cheap labor, not cheap judgment: <b>the strong model is the gate</b>, and nothing merges on a worker's claim — only on compiler/test/schema evidence."</li>
+    <li>"Every dispatch is a <b>one-page contract</b>: curated context, checkable acceptance criteria, and BLOCKED-is-a-good-answer. If I can't write the criteria, it isn't delegatable."</li>
+    <li>"Retries are capped: <b>two bounces, then escalate a tier</b> — a small model that failed the same way twice will fail that way forty times."</li>
+    <li>"We benchmark on <b>our own ten tasks</b> with real gates, not on leaderboard numbers — bounce-rate per task class decides the routing table."</li>
+    <li>"A skipped check reports <b>SKIP, never PASS</b> — the scorecard distinguishes 'verified' from 'not looked at', and so do I."</li>
+  </ol></div>
+</div></section>
+
+<footer><div class="wrap">
+  <p><b>Honesty ledger:</b> memory arithmetic on this page is exact given its inputs; Q4 weight sizes
+  are verified ollama.com download sizes and KV constants are verified against each model's config.json
+  (July 2026) except entries marked <span class="est">~est</span>; Q8/FP16 weight sizes are computed
+  estimates; the thermal marathon curve is shaped to directional (not lab-grade) published reports —
+  the ~23% sustained-GPU stress figure is the solid measurement; hybrid fixed-state sizes are
+  approximations.
+  The system this teaches lives in the <span class="mono">airloom</span> repo: policies, bridge, gates,
+  eval harness, and the plugin. One machine — the only remote call is the orchestrator's API.</p>
+</div></footer>
+
+<div class="tip" id="tip" role="status"></div>
+
+<script>
+"use strict";
+/* ================= data ================= */
+// kvKiB = fp16 KV bytes/token across GROWING-attention layers (hybrid models
+// grow KV on only a few layers; the rest hold constant-size state, counted in
+// fixedMB per slot). Constants verified against HF config.json + ollama.com
+// download sizes, July 2026. est:true = not config-verified.
+const MODELS = [
+  {id:"q352",  name:"qwen3.5:2b",        params:2.1,  wq4:2.7,  kvKiB:12,  fixedMB:20,  note:"hybrid: 6 of 24 layers grow KV", est:false},
+  {id:"q354",  name:"qwen3.5:4b",        params:4.1,  wq4:3.4,  kvKiB:32,  fixedMB:25,  note:"hybrid: 8 of 32 layers grow KV", est:false},
+  {id:"q25c7", name:"qwen2.5-coder:7b",  params:7.6,  wq4:4.7,  kvKiB:56,  fixedMB:0,   note:"full attention: 28 layers × 4 KV heads", est:false},
+  {id:"q359",  name:"qwen3.5:9b",        params:9.2,  wq4:6.6,  kvKiB:32,  fixedMB:25,  note:"hybrid: 8 of 32 layers grow KV", est:false},
+  {id:"g412",  name:"gemma4:12b",        params:12.0, wq4:7.6,  kvKiB:64,  fixedMB:335, note:"8 global layers grow; 40 sliding-window layers ≈ fixed", est:false},
+  {id:"q25c14",name:"qwen2.5-coder:14b", params:14.8, wq4:9.0,  kvKiB:192, fixedMB:0,   note:"full attention: 48 layers × 8 KV heads — the KV hog", est:false},
+  {id:"q3c30", name:"qwen3-coder:30b-a3b (MoE)", params:30.5, wq4:19.0, kvKiB:96, fixedMB:0, note:"MoE: ~3B active per token, all ~30B resident", est:true}
+];
+const kvPerTok = m => m.kvKiB * 1024;                                      // fp16 bytes/token (growing layers)
+const kvFixedB = (m,slots,kvq) => (m.fixedMB||0) * 1e6 * slots * kvq;      // constant-state/window cache
+const weightsGB = (m,q) => q==="q4" ? m.wq4 : m.params * (q==="q8"?1.07:2.0); // q4 = verified download size
+const CTXS = [4096, 8192, 16384, 32768];
+const GB = 1073741824;
+const RESERVE = 7, OVERHEAD = 0.8, TOTAL = 24;
+
+/* ================= helpers ================= */
+const $ = id => document.getElementById(id);
+const fmtGB = x => (x >= 10 ? x.toFixed(1) : x.toFixed(2)) + " GB";
+const tip = $("tip");
+function showTip(e, text){ tip.textContent = text; tip.classList.add("show");
+  tip.style.left = Math.min(e.clientX + 12, innerWidth - 280) + "px"; tip.style.top = (e.clientY + 14) + "px"; }
+function hideTip(){ tip.classList.remove("show"); }
+document.querySelectorAll("[data-tip]").forEach(el=>{
+  el.addEventListener("mousemove", e=>showTip(e, el.dataset.tip));
+  el.addEventListener("mouseleave", hideTip);
+});
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+/* ================= 01 RAM simulator ================= */
+const mSel = $("m-model");
+MODELS.forEach((m,i)=>{ const o=document.createElement("option"); o.value=i; o.textContent=m.name + (m.est?"  ~est":""); mSel.appendChild(o); });
+mSel.value = 2; // qwen2.5-coder:7b — the workhorse
+const qSel2 = $("q-model");
+MODELS.forEach((m,i)=>{ const o=document.createElement("option"); o.value=i; o.textContent=m.name; qSel2.appendChild(o); });
+qSel2.value = 2;
+
+const SEGDEFS = [
+  ["reserve","macOS + IT reserve","--c-reserve"],
+  ["apps","your apps","--c-apps"],
+  ["weights","model weights","--c-weights"],
+  ["overhead","runtime overhead","--c-weights"],
+  ["kv","KV cache","--c-kv"],
+  ["free","free","--c-free"]
+];
+const memlegend = $("memlegend");
+SEGDEFS.forEach(([cls,label,varname])=>{
+  if(cls==="overhead") return;
+  const k=document.createElement("span"); k.className="key";
+  const sw=document.createElement("span"); sw.className="sw";
+  sw.style.background = cls==="free" ? "transparent" : `var(${varname})`;
+  if(cls==="free") sw.style.border = "1.5px dashed var(--c-free)";
+  k.appendChild(sw); k.appendChild(document.createTextNode(label + (cls==="weights" ? " (+overhead, faded)" : "")));
+  memlegend.appendChild(k);
+});
+
+function simState(){
+  const m = MODELS[+mSel.value];
+  const quant = $("m-quant").value;
+  const ctx = CTXS[+$("m-ctx").value];
+  const slots = +$("m-slots").value;
+  const kvq = +$("m-kvq").value;
+  const apps = +$("m-apps").value;
+  const w = weightsGB(m, quant);
+  const kv = (kvPerTok(m) * ctx * slots * kvq + kvFixedB(m, slots, kvq)) / GB;
+  const used = RESERVE + apps + w + OVERHEAD + kv;
+  return {m, quant, ctx, slots, kvq, apps, w, kv, used, free: TOTAL - used};
+}
+
+function renderSim(){
+  const s = simState();
+  $("v-ctx").textContent = (s.ctx/1024)+"K";
+  $("v-slots").textContent = s.slots;
+  $("v-apps").textContent = s.apps.toFixed(1)+" GB";
+
+  const bar = $("membar"); bar.innerHTML = "";
+  const segs = [
+    ["reserve", RESERVE, "macOS + IT reserve — fixed, not yours"],
+    ["apps", s.apps, "Teams, Outlook, browser, IDE — measure yours in Activity Monitor"],
+    ["weights", s.w, s.m.name+" weights at "+s.quant.toUpperCase()],
+    ["overhead", OVERHEAD, "inference server buffers (~estimate)"],
+    ["kv", s.kv, "KV cache: "+s.slots+" slot(s) × "+(s.ctx/1024)+"K ctx"+(s.kvq===0.5?" (q8_0 halved)":" (f16)")]
+  ];
+  let acc = 0;
+  segs.forEach(([cls, gb, t])=>{
+    const el = document.createElement("div");
+    el.className = "seg "+cls;
+    el.style.width = Math.max(0, Math.min(gb, TOTAL-acc)) / TOTAL * 100 + "%";
+    el.addEventListener("mousemove", e=>showTip(e, t+" — "+fmtGB(gb)));
+    el.addEventListener("mouseleave", hideTip);
+    bar.appendChild(el); acc += gb;
+  });
+  if(s.free > 0){ const f=document.createElement("div"); f.className="seg free"; f.style.width = s.free/TOTAL*100+"%"; bar.appendChild(f); }
+  else { const o=document.createElement("div"); o.className="seg over"; o.style.width = "6%"; bar.appendChild(o); }
+
+  $("r-weights").textContent = fmtGB(s.w) + (s.m.est ? " ~" : "");
+  $("r-kv").textContent = fmtGB(s.kv);
+  $("r-free").textContent = fmtGB(s.free);
+  const v = $("r-verdict");
+  if(s.free >= 2){ v.innerHTML = '<span class="pill good">fits — comfortable</span>'; }
+  else if(s.free >= 0){ v.innerHTML = '<span class="pill warn">tight — fine until Teams joins a call</span>'; }
+  else { v.innerHTML = '<span class="pill crit">over budget — swap-storm; everything freezes</span>'; }
+
+  $("kvformula").innerHTML =
+    "<b>"+s.m.kvKiB+" KiB/token</b> <span style='color:var(--muted)'>("+s.m.note+")</span> × "
+    + (s.ctx/1024)+"K ctx × "+s.slots+" slot(s)"
+    + (s.kvq===0.5 ? " × ½ (q8_0)" : "")
+    + (s.m.fixedMB ? " + ~"+s.m.fixedMB+"MB fixed state/slot" : "")
+    + " = <b>"+fmtGB(s.kv)+"</b>";
+
+  const rows = segs.map(([cls,gb])=>{
+    const name = SEGDEFS.find(d=>d[0]===cls)[1] || cls;
+    return "<tr><td>"+(cls==="overhead"?"runtime overhead":name)+"</td><td class='num'>"+fmtGB(gb)+"</td></tr>";
+  }).join("");
+  $("memtable").innerHTML = "<thead><tr><th>Component</th><th class='num'>GB</th></tr></thead><tbody>"
+    + rows + "<tr><td>free</td><td class='num'>"+fmtGB(Math.max(s.free,0))+"</td></tr>"
+    + "<tr><td><b>total machine</b></td><td class='num'><b>24 GB</b></td></tr></tbody>";
+}
+["m-model","m-quant","m-ctx","m-slots","m-kvq","m-apps"].forEach(id=>$(id).addEventListener("input", renderSim));
+renderSim();
+
+/* ================= 02 quantization ================= */
+const BITS = [
+  {b:2,   label:"Q2",    dots:1, note:"Desperation territory: visibly broken code output. Don't."},
+  {b:3,   label:"Q3",    dots:2, note:"Noticeably degraded for code — acceptable only when nothing else fits."},
+  {b:4,   label:"Q4_0",  dots:3, note:"Naive 4-bit. Works, but k-quants (below) beat it at the same size."},
+  {b:4.7, label:"Q4_K_M",dots:4, note:"THE KNEE. ~4.7 effective bits: important weights keep precision, the rest squeeze. This is the default the whole local-model world runs on."},
+  {b:6,   label:"Q6_K",  dots:5, note:"Very close to full quality — worth it if the RAM is spare."},
+  {b:8,   label:"Q8_0",  dots:5, note:"Effectively indistinguishable from FP16 in blind tests."},
+  {b:16,  label:"FP16",  dots:5, note:"Training precision. On a 24 GB laptop: pure vanity."}
+];
+function renderQuant(){
+  const m = MODELS[+qSel2.value];
+  const bi = BITS[+$("q-bits").value];
+  const gb = m.params * bi.b / 8;
+  $("v-bits").textContent = bi.label + " ("+bi.b+" bpw)";
+  $("q-size").textContent = m.name + " → " + fmtGB(gb) + " of weights";
+  $("qbar").style.width = Math.min(100, gb / (m.params*2) * 100) + "%";
+  const qual = $("q-qual"); qual.innerHTML = "quality&nbsp;";
+  for(let i=0;i<5;i++){ const d=document.createElement("span"); d.className="qdot"+(i<bi.dots?" on":""); qual.appendChild(d); }
+  $("q-note").innerHTML = "<b>"+bi.label+":</b> " + bi.note;
+}
+$("q-bits").addEventListener("input", renderQuant);
+qSel2.addEventListener("input", renderQuant);
+renderQuant();
+
+/* ================= 03 kv table ================= */
+(function(){
+  const tb = document.querySelector("#kvtable tbody");
+  MODELS.forEach(m=>{
+    const at8k2 = (kvPerTok(m) * 8192 * 2 * 0.5 + kvFixedB(m, 2, 0.5)) / GB;
+    tb.insertAdjacentHTML("beforeend",
+      "<tr><td class='mono'>"+m.name+(m.est?" <span class='est'>~est</span>":"")+"</td><td>"+m.note+
+      "</td><td class='num'>"+m.kvKiB+" KiB</td><td class='num'>"+fmtGB(at8k2)+"</td></tr>");
+  });
+})();
+
+/* ================= 04 thermal chart ================= */
+const therm = { mode: "marathon" };
+// Per-mode chart params: the two workloads live on different scales, and
+// pretending otherwise would flatten the story. One series per view = one axis.
+const THERM = {
+  marathon: { dur:40, ymin:0, ymax:10, ticks:[2,4,6,8,10],
+              band:[4.6,5.4], bandLabel:"sustained floor (reported, 20 GB class)" },
+  bursts:   { dur:40, ymin:0, ymax:35, ticks:[10,20,30],
+              band:null, note:"no measurable throttle for the 7-8B class" }
+};
+function thermSeries(){
+  const pts = [], P = THERM[therm.mode];
+  if(therm.mode === "marathon"){
+    for(let t=0;t<=P.dur;t+=0.25){
+      let v = 8.2;
+      if(t>10) v = 8.2 - Math.min(1,(t-10)/10)*3.2;   // 8.2 → ~5.0 between min 10–20
+      v += Math.sin(t*2.1)*0.15;
+      pts.push([t, v]);
+    }
+  } else {
+    // 3-min tasks, 2-min cool gaps; rides the ~30 tok/s bandwidth ceiling
+    for(let t=0;t<=P.dur;t+=0.25){
+      const working = (t % 5) < 3;
+      const v = working ? 29 + Math.sin(t*3)*0.7 : NaN;  // gaps: no generation
+      pts.push([t, v]);
+    }
+  }
+  return pts;
+}
+function drawTherm(){
+  const cv = $("thermchart");
+  const P = THERM[therm.mode];
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W*dpr; cv.height = H*dpr;
+  const x = cv.getContext("2d"); x.scale(dpr,dpr); x.clearRect(0,0,W,H);
+  const L=44,R=12,T=14,B=30;
+  const X = t => L + t/P.dur*(W-L-R);
+  const Y = v => T + (P.ymax-v)/(P.ymax-P.ymin)*(H-T-B);
+  x.font = "600 10px 'Avenir Next',Avenir,sans-serif";
+  if(P.band){ // throttle floor band (status, labeled — not a series)
+    x.fillStyle = css("--warn-soft");
+    x.fillRect(L, Y(P.band[1]), W-L-R, Y(P.band[0])-Y(P.band[1]));
+    x.fillStyle = css("--warn");
+    x.fillText(P.bandLabel, L+8, Y(P.band[1])+14);
+  } else if(P.note){
+    x.fillStyle = css("--good");
+    x.fillText(P.note, L+8, T+12);
+  }
+  // grid + axes (recessive)
+  x.strokeStyle = css("--line"); x.lineWidth = 1; x.beginPath();
+  P.ticks.forEach(v=>{ x.moveTo(L, Y(v)); x.lineTo(W-R, Y(v)); }); x.stroke();
+  x.fillStyle = css("--muted"); x.font = "10px ui-monospace,Menlo,monospace";
+  P.ticks.forEach(v=> x.fillText(v, L-26, Y(v)+3));
+  [0,10,20,30,40].forEach(t=> x.fillText(t+"m", X(t)-6, H-10));
+  x.fillText("tok/s", 6, T+6);
+  // series (single — no legend needed)
+  const pts = thermSeries();
+  x.strokeStyle = css("--c-weights"); x.lineWidth = 2; x.lineJoin="round"; x.beginPath();
+  let pen=false;
+  pts.forEach(([t,v])=>{ if(isNaN(v)){pen=false;return;} const px=X(t),py=Y(v); if(!pen){x.moveTo(px,py);pen=true;} else x.lineTo(px,py); });
+  x.stroke();
+  // emphasized endpoint
+  const last = [...pts].reverse().find(p=>!isNaN(p[1]));
+  if(last){ x.fillStyle = css("--c-weights"); x.beginPath(); x.arc(X(last[0]),Y(last[1]),4,0,7); x.fill();
+    x.strokeStyle = css("--panel"); x.lineWidth=2; x.stroke();
+    x.font = "600 11px 'Avenir Next',Avenir,sans-serif";
+    x.fillText(Math.round(last[1])+" tok/s", X(last[0])-56, Y(last[1])-8); }
+  // table view
+  const rows = [];
+  for(let t=0;t<=P.dur;t+=5){ const p = pts.find(q=>q[0]>=t); rows.push("<tr><td class='num'>"+t+" min</td><td class='num'>"+(p&&!isNaN(p[1])?p[1].toFixed(1)+" tok/s":"idle (gap)")+"</td></tr>"); }
+  $("thermtable").innerHTML = "<thead><tr><th class='num'>Time</th><th class='num'>Throughput</th></tr></thead><tbody>"+rows.join("")+"</tbody>";
+}
+function thermTip(e){
+  const cv = $("thermchart"); const r = cv.getBoundingClientRect();
+  const dur = THERM[therm.mode].dur;
+  const t = (e.clientX - r.left - 44) / (r.width - 56) * dur;
+  if(t<0||t>dur) return hideTip();
+  const p = thermSeries().find(q=>q[0]>=t);
+  showTip(e, p && !isNaN(p[1]) ? Math.round(t)+" min · ~"+p[1].toFixed(1)+" tok/s" : Math.round(t)+" min · idle between tasks (cooling)");
+}
+$("thermchart").addEventListener("mousemove", thermTip);
+$("thermchart").addEventListener("mouseleave", hideTip);
+$("t-marathon").addEventListener("click", ()=>{ therm.mode="marathon"; setPressed(); drawTherm(); });
+$("t-bursts").addEventListener("click", ()=>{ therm.mode="bursts"; setPressed(); drawTherm(); });
+function setPressed(){ $("t-marathon").setAttribute("aria-pressed", therm.mode==="marathon"); $("t-bursts").setAttribute("aria-pressed", therm.mode==="bursts"); }
+addEventListener("resize", drawTherm);
+drawTherm();
+
+/* ================= 05 loop stepper ================= */
+const SCRIPT = [
+  [0, "[k8s-probe-fix] brief: objective=readiness probe for orders-api · criteria: kubeconform -strict passes · escape hatch: BLOCKED beats guessing"],
+  [1, "[k8s-probe-fix] preflight: memory free 41% ≥ floor 25% · ollama up · dispatching local"],
+  [2, "[k8s-probe-fix] attempt 1 → coder (7-8B local, slot 1) · 8K ctx · 34s · 52 tok/s"],
+  [3, "[k8s-probe-fix] gates: k8s=FAIL — kubeconform: /spec/template/spec/containers/0/readinessProbe: httpGet.port required"],
+  [4, "[k8s-probe-fix] verdict: BOUNCE(1) — correction quotes the validator VERBATIM; same tier retries"],
+  [2, "[k8s-probe-fix] attempt 2 → coder · failure shape changed? yes (port added last time) · 28s"],
+  [3, "[k8s-probe-fix] gates: k8s=PASS — kubeconform strict: 1 resource valid"],
+  [4, "[k8s-probe-fix] verdict: ACCEPT — criteria met with evidence · journaled · tokens spent by orchestrator: ~600 (verdicts only)"]
+];
+let loopI = 0;
+function setNode(n){ document.querySelectorAll(".fnode").forEach(el=>el.classList.toggle("active", +el.dataset.n===n)); }
+$("loopstep").addEventListener("click", ()=>{
+  if(loopI >= SCRIPT.length){ return; }
+  const [n, line] = SCRIPT[loopI++];
+  setNode(n);
+  const d = document.createElement("div"); d.className="jline"; d.textContent = line;
+  $("journal").appendChild(d);
+  $("loopwhere").textContent = loopI + " / " + SCRIPT.length + (loopI>=SCRIPT.length ? " — done: quality bought with structure, not model size" : "");
+});
+$("loopreset").addEventListener("click", ()=>{
+  loopI = 0; setNode(-1); $("loopwhere").textContent="";
+  $("journal").innerHTML = "journal · one line per decision — an interrupted session reconstructs from this alone";
+});
+
+/* ================= 06 harness cards ================= */
+const HARNESSES = [
+  {name:"VS Code Copilot — native agents", sub:"no extra tooling at all", badges:[["Opus 1M orchestrator","yes"],["parallel subagents","yes"],["local workers (BYOK-Ollama)","yes"],["extra installs","yes"]],
+   blurb:"The 2026 surprise: the editor now does the whole pattern. Custom .agent.md agents pinned to Ollama models; the Opus main agent dispatches them via runSubagent and gates results. Cost-tier rule: subagents can't exceed the main model's tier — so Opus must hold the main seat (which is the design anyway). Two day-one checks: BYOK policy still enabled (it's default-ON for Enterprise), and one smoke test that a subagent dispatch actually hits your Ollama log."},
+  {name:"Kilo Code / ZooCode", sub:"VS Code extensions (ZooCode = Roo's official successor; Roo archived 5/2026)", badges:[["FOSS","yes"],["no account","yes"],["Ollama","yes"],["orchestrator mode","yes"],["Copilot models via LM API","meh"]],
+   blurb:"The fallback if IT disabled BYOK: real orchestrator modes with per-mode model pinning. Their route to your Copilot Opus (the experimental VS Code LM API) is documented-unstable and a policy gray area — fine for local-only worker modes, shaky as the Opus seat."},
+  {name:"Cline", sub:"VS Code extension", badges:[["FOSS","yes"],["no account","yes"],["Ollama","yes"],["orchestrator mode","no"]],
+   blurb:"Excellent single-agent discipline (approval-first), no multi-agent orchestration — you'd conduct by hand between model switches. Fine as a worker harness, not the conductor."},
+  {name:"opencode", sub:"terminal TUI", badges:[["FOSS","yes"],["no new account","yes"],["Copilot officially supported","yes"],["fits a no-gh-CLI policy","meh"]],
+   blurb:"GitHub officially partnered with opencode (Jan 2026) — Enterprise seats included, device-flow login, genuinely good subagents. The catch is yours specifically: your org blocked the Copilot CLI, so reaching the same models through a different terminal client reads as circumvention (and may already be blocked server-side per-client-ID). Get IT sign-off first, or skip."}
+];
+(function(){
+  const c = $("harnesscards");
+  HARNESSES.forEach(h=>{
+    const card = document.createElement("div"); card.className="card";
+    card.innerHTML = "<h3>"+h.name+"</h3><div class='note'>"+h.sub+"</div><div class='badges'>"
+      + h.badges.map(([t,s])=>"<span class='badge "+s+"'>"+t+"</span>").join("")
+      + "</div><p style='font-size:.92rem'>"+h.blurb+"</p>";
+    c.appendChild(card);
+  });
+})();
+
+/* ================= 08 glossary ================= */
+const GLOSS = [
+  ["weights / parameters","The learned numbers that ARE the model. '7B' = seven billion of them. Everything else is machinery for multiplying them."],
+  ["quantization","Storing weights in fewer bits. Q4_K_M (~4.7 bits) is the practical knee: ~¼ the RAM of FP16 for a small, usually invisible quality cost."],
+  ["GGUF","The single-file quantized model format used by llama.cpp and Ollama."],
+  ["k-quants (_K_S/_K_M/_K_L)","Block-wise quantization that spends more bits on weights that matter more. The _M (medium) variant is the standard pick."],
+  ["KV cache","Per-token key/value vectors cached during generation so the model doesn't recompute the whole context each step. Grows linearly with context × slots; quantizable to q8_0 for half price."],
+  ["GQA (grouped-query attention)","Architecture trick: many query heads share few KV heads, shrinking KV cache 4-8×. Why cache size follows architecture, not parameter count."],
+  ["context window (num_ctx)","How many tokens the model can attend to at once. Every token of it is KV-cache rent, multiplied by parallel slots."],
+  ["unified memory","Apple Silicon's single RAM pool shared by CPU+GPU. Great: huge 'VRAM'. Catch: the model and Teams fight for the same gigabytes."],
+  ["prefill vs decode","Prefill = reading your prompt (fast, parallel). Decode = writing tokens one by one (what you watch stream). Both quoted in tok/s; decode is the number that matters for agents."],
+  ["MoE (mixture of experts)","Model with many expert sub-networks; only a few activate per token. Saves COMPUTE (fast like a small model) not MEMORY (all experts stay in RAM)."],
+  ["dense model","The opposite: every parameter participates in every token."],
+  ["Flash Attention","Memory-efficient attention computation; in Ollama it's also the prerequisite for KV-cache quantization."],
+  ["OLLAMA_NUM_PARALLEL","Concurrent request slots against ONE loaded model (default 1 as of mid-2026). Weights shared; RAM scales by slots × context — each slot pays a full KV allocation. This is what 'parallel subagents' means on 24 GB."],
+  ["custom agents (.agent.md)","VS Code Copilot's agent definitions: markdown + frontmatter with per-agent model pinning (incl. BYOK/Ollama models), subagent allowlists, and handoffs. The main agent dispatches them in parallel via runSubagent; subagents can't exceed the main model's cost tier."],
+  ["BYOK (bring your own key)","VS Code Copilot feature (GA 4/2026): add outside model providers — including local Ollama — to the model picker. Enterprise admin policy is ON by default; covers chat + agents, never inline completions; local usage burns zero Copilot credits."],
+  ["OLLAMA_KEEP_ALIVE","Idle unload timer. Short = RAM returns to your apps between work; reload costs seconds."],
+  ["Modelfile","Ollama's recipe: base model + parameters (temp, num_ctx) + SYSTEM prompt, baked into a named role like airloom-coder."],
+  ["tok/s (tokens per second)","Generation speed. Decode is BANDWIDTH-bound: the M5 Air's 153 GB/s over ~4.7 GB of 7B-Q4 weights ≈ 30 tok/s ceiling. Claims of 50+ for a dense 8B on a base M5 fail arithmetic."],
+  ["thermal throttling","Fanless chassis heats → macOS down-clocks. Measured on M5 Air: ~23% sustained GPU loss under stress; 20 GB-class models reported 20-40% down on marathons — but 7-8B models barely trigger it. Stay small and the problem mostly disappears; bursts buy the rest."],
+  ["memory pressure","macOS's real 'am I about to swap?' signal (green/yellow/red). The bridge's preflight checks it before every local dispatch."],
+  ["orchestrator","The one strong model. Owns decomposition, briefs, verdicts, synthesis, and everything not delegatable (architecture, security, ambiguity)."],
+  ["worker","A cheap model executing ONE leaf task from a brief. Never re-plans, never resolves ambiguity; BLOCKED is a good answer."],
+  ["brief","The one-page contract: objective, curated context, checkable acceptance criteria, constraints, escape hatch."],
+  ["gate","A deterministic validator (compiler, test, schema, dry-run) whose output — not the worker's claim — is the evidence. PASS/FAIL/SKIP, skips loud."],
+  ["bounce","Rejection with the validator's words quoted verbatim. Max two per tier, second only if the failure shape changed."],
+  ["escalation ladder","fast → coder → heavy/hosted → orchestrator → abandon-and-reroute. Hard-coded so nothing doom-loops."],
+  ["skeptic","Fresh-context, refute-biased reviewer of completed work. Independence beats intelligence: the author never grades itself."],
+  ["contract conformance","Whether a worker returned the required JSON shape. Malformed = bounced mechanically, zero orchestrator tokens."],
+  ["SWE-bench","The benchmark that matters for agents in 2026 (resolve real GitHub issues). HumanEval is saturated; cite it and lose the room."],
+  ["MLX","Apple's ML runtime (M5's neural accelerators love it). Catch: Ollama's MLX backend requires >32 GB — a 24 GB machine silently stays on the llama.cpp/Metal path even for -mlx tags. The FOSS route to MLX here is mlx-lm's server (MIT); LM Studio also does MLX but is proprietary. Expect ~5-25% decode gain for dense 7-8B — nice, not transformative."]
+];
+(function(){
+  const list = $("glist");
+  GLOSS.forEach(([t,d])=>{
+    const el = document.createElement("details");
+    el.innerHTML = "<summary>"+t+"</summary><p style='font-size:.93rem;margin:.5em 0 .2em'>"+d+"</p>";
+    list.appendChild(el);
+  });
+  $("gfilter").addEventListener("input", e=>{
+    const q = e.target.value.toLowerCase();
+    [...list.children].forEach(el=>{ el.style.display = el.textContent.toLowerCase().includes(q) ? "" : "none"; });
+  });
+})();
+
+/* ================= 09 quiz ================= */
+const QUIZ = [
+  ["A colleague says: 'just run the 30B MoE coder — it only activates 3B params, it's basically a small model.' What's wrong?","MoE thins COMPUTE, not MEMORY: all ~30B parameters must sit in unified RAM (~18 GB at Q4). With 7 GB reserved and apps resident, it doesn't fit. Activation count sets speed; total count sets the RAM bill."],
+  ["Why can an 8B model have a SMALLER KV cache than a 3B?","Cache size = 2 × layers × KV-heads × head-dim × bytes × context. It follows architecture (GQA sharing), not parameter count."],
+  ["What does OLLAMA_NUM_PARALLEL=2 cost in RAM?","One extra KV-cache allocation (ctx × KV-per-token × precision) — the weights are shared between slots. Parallelism by slots is cheap; parallelism by loading two models is a swap-storm."],
+  ["Why Q4_K_M and not Q8 for the workhorse?","Q4_K_M is the accuracy-per-GB knee: ~¼ of FP16's RAM with small quality loss, leaving headroom for KV cache and your apps. Q8 is near-lossless but doubles weight RAM — spend those GB only when they're spare."],
+  ["The worker says DONE and the code 'looks right'. Accept?","No. Claims aren't evidence. Run the gates (build/test/schema); judge against the brief's criteria; for nontrivial work, send a refute-biased skeptic with fresh context. Un-gated acceptance is how slop reaches your desk."],
+  ["The same task failed the same way twice at the coder tier. Third retry?","No — a small model that failed identically twice will fail that way forty times. The ladder says escalate a tier (or fix the brief, if the failure was really a brief defect)."],
+  ["Why must a skipped gate report SKIP, never PASS?","A skipped check is an UNVERIFIED dimension. Promoting it to PASS poisons the scorecard — you'd learn the truth in production. Honest coverage accounting is a core rigor pattern."],
+  ["What belongs in a brief's context field?","Curated excerpts only — the exact code touched, applicable conventions, the error. Under ~2K tokens for a 7-8B: irrelevant context actively degrades small-model output; never paste 'the repo'."],
+  ["When is a task NOT delegatable, no matter the model?","When you can't write checkable acceptance criteria for it. Also always: architecture, security-sensitive reasoning, ambiguity resolution, final synthesis — capability that doesn't transfer down."],
+  ["Why design for bursts on this hardware?","No fan — but nuance wins the room: 7-8B models barely throttle (they don't saturate the thermal envelope); the reported 20-40% marathon losses belong to 20 GB-class models. Bursts are still right: they keep the machine cool for Teams, and short leaf tasks are better briefs anyway. The real speed law is bandwidth: 153 GB/s ≈ 30 tok/s for the 7B."],
+  ["Why is BLOCKED from a worker a GOOD outcome?","It means the worker recognized the edge of its brief instead of improvising around a surprise. Punish BLOCKED and workers learn to bury surprises — the most expensive failure mode there is."],
+  ["Your one-sentence architecture summary for the team meeting?","One machine: a cloud frontier model orchestrates and gates; local Ollama roles do the typing through contract briefs; deterministic gates turn claims into evidence; a hard ladder keeps everything from doom-looping."]
+];
+let qi = 0, got = 0, seen = 0;
+function renderQuiz(){
+  $("qz-q").textContent = QUIZ[qi][0];
+  $("qz-a").textContent = QUIZ[qi][1];
+  $("qz-a").hidden = true;
+  $("qz-reveal").hidden = false;
+  $("qz-got").hidden = true; $("qz-missed").hidden = true;
+  $("qz-score").textContent = seen ? "self-scored: "+got+"/"+seen : "card "+(qi+1)+"/"+QUIZ.length;
+}
+$("qz-reveal").addEventListener("click", ()=>{
+  $("qz-a").hidden = false; $("qz-reveal").hidden = true;
+  $("qz-got").hidden = false; $("qz-missed").hidden = false;
+});
+function nextCard(hit){ seen++; if(hit) got++; qi = (qi+1) % QUIZ.length; renderQuiz(); }
+$("qz-got").addEventListener("click", ()=>nextCard(true));
+$("qz-missed").addEventListener("click", ()=>nextCard(false));
+renderQuiz();
+
+/* ================= hero loom ================= */
+(function(){
+  const cv = $("loom");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const dpr = window.devicePixelRatio || 1;
+  let W, H, threads = [];
+  function resize(){
+    W = cv.clientWidth; H = cv.clientHeight;
+    cv.width = W*dpr; cv.height = H*dpr;
+    cv.getContext("2d").scale(dpr,dpr);
+  }
+  resize(); addEventListener("resize", ()=>{resize();});
+  function spawn(){
+    return { x: -20 - Math.random()*80, y: 18 + Math.random()*(H-36),
+      v: 0.6 + Math.random()*0.9, amp: 3 + Math.random()*6, ph: Math.random()*7,
+      state: "in", bounced: Math.random() < 0.25 };
+  }
+  for(let i=0;i<9;i++){ const t=spawn(); t.x = Math.random()*W; threads.push(t); }
+  function frame(){
+    const x = cv.getContext("2d");
+    x.clearRect(0,0,W,H);
+    const gateX = W*0.62;
+    // the gate
+    x.fillStyle = css("--accent-soft"); x.fillRect(gateX-3, 8, 6, H-16);
+    x.strokeStyle = css("--accent"); x.lineWidth = 1.5;
+    x.strokeRect(gateX-3, 8, 6, H-16);
+    x.fillStyle = css("--muted");
+    x.font = "600 9px 'Avenir Next',Avenir,sans-serif";
+    x.fillText("GATE", gateX-12, H-4);
+    threads.forEach(t=>{
+      const past = t.x > gateX;
+      x.strokeStyle = past ? (t.bounced ? css("--crit") : css("--good")) : css("--c-reserve");
+      x.globalAlpha = 0.85;
+      x.lineWidth = 1.6; x.beginPath();
+      const tail = 90;
+      for(let dx=0; dx<=tail; dx+=6){
+        const px = t.x - dx, py = t.y + Math.sin((px)/26 + t.ph)*t.amp;
+        if(dx===0) x.moveTo(px,py); else x.lineTo(px,py);
+      }
+      x.stroke(); x.globalAlpha = 1;
+      if(!reduced){
+        if(t.bounced && past && t.x < gateX + 40){ t.v = -Math.abs(t.v)*1.2; t.bounced = false; t.rejoin = true; }
+        if(t.rejoin && t.x < W*0.25){ t.v = Math.abs(t.v); t.rejoin = false; }
+        t.x += t.v;
+        if(t.x > W + tail) Object.assign(t, spawn());
+      }
+    });
+    if(!reduced) requestAnimationFrame(frame);
+  }
+  frame();
+})();
+</script>
+</body>
+</html>
