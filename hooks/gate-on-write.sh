@@ -7,7 +7,7 @@
 #                     on a fanless Air is self-sabotage; enable it deliberately)
 # Exit 2 = the edit stays, but the gate's words go straight back to the model.
 set -uo pipefail
-command -v jq >/dev/null 2>&1 || exit 0   # fail open
+command -v jq >/dev/null 2>&1 || { echo "airloom gate-on-write: jq missing — write-gate DISABLED" >&2; exit 0; }   # fail open, but audibly
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 GATES="$HERE/../gates"

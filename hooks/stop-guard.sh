@@ -5,7 +5,7 @@
 # When active: a work turn may not end without an explicit terminal state.
 set -uo pipefail
 [ "${AIRLOOM_STRICT:-0}" = "1" ] || exit 0
-command -v jq >/dev/null 2>&1 || exit 0
+command -v jq >/dev/null 2>&1 || { echo "airloom stop-guard: jq missing — strict stop-check DISABLED" >&2; exit 0; }
 
 input="$(cat)"
 
