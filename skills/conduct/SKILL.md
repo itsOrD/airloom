@@ -47,10 +47,15 @@ Independent small tasks may run as wide as the local server's slot count
 context excerpts, checkable criteria, constraints, the BLOCKED escape hatch.
 
 **4. Dispatch** via your host's delegation capability:
-- Local worker: `bridge/ollama-task.sh run --role <tier> --brief <file> --contract`
-  (or through a plumbing subagent if your host supports spawning agents —
-  keeps the wait off your context).
-- Hosted cheap worker: your host's subagent/task mechanism, brief in message.
+- Local worker, inline: `bridge/ollama-task.sh run --role <tier> --brief <file> --contract`.
+- Local worker, off your context (Claude Code plugin): **write the brief to a
+  file**, then spawn the `airloom-local-runner` agent with a dispatch message of
+  bare lines — `BRIDGE=<abs path>` / `ROLE=<tier>` / `BRIEF_FILE=<abs path>` /
+  optional `TASK_ID=` `TIMEOUT=` `CONTRACT=`. It preflights, dispatches, and
+  relays the envelope back untouched. (You write the file so the weak runner
+  never has to construct multi-line text in a shell.)
+- Hosted cheap worker: your host's subagent/task mechanism (Claude Code:
+  `airloom-worker`), brief in the message.
 - No delegation capability at all? Prompt-only floor: play the worker yourself
   in a separate, disciplined pass — write the brief anyway, answer only from the
   brief, then gate as if a stranger wrote it.

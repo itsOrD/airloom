@@ -1,11 +1,13 @@
 ---
 name: gate
 description: >
-  Convert worker claims into evidence: run the deterministic gates (build, test,
-  lint, schema, dry-run) against a delegated artifact, interpret PASS/FAIL/SKIP
-  honestly, and feed failures verbatim into bounce briefs. Use after EVERY
-  delegated task before accepting it — "gate this", "verify the worker's output" —
-  and whenever tempted to accept work because it "looks right".
+  Convert an airloom worker's claims into evidence: run the deterministic gates
+  (build, test, lint, schema, dry-run) against a delegated artifact, interpret
+  PASS/FAIL/SKIP honestly, and feed failures verbatim into bounce briefs. Use
+  inside the airloom loop after a worker returns and before accepting its work —
+  "gate this", "verify the worker's output" — and whenever tempted to accept
+  airloom-delegated work because it "looks right". Not for reviewing your own
+  ordinary edits (that's the `verify` skill's job).
 license: MIT
 metadata:
   invocation: model-invoked after any delegation; user-invoked to check an artifact

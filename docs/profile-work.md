@@ -5,7 +5,11 @@ lives. Everything else is local. As of mid-2026, **native VS Code Copilot does
 the whole airloom pattern with no extra tooling** — custom agents, parallel
 subagents, per-agent model pinning, and local Ollama models via BYOK.
 
-## Day 0 — two gates to verify before building anything
+## Day 0 — two things to confirm before you *rely* on this design
+
+(Gate 1 you can check right now in browser settings; Gate 2 is a five-minute
+smoke test to run once the Install + Wire-the-agents steps below are done —
+verify it before you build any real workflow on top of subagent routing.)
 
 1. **BYOK policy.** Settings gate: *"Bring Your Own Language Model Key in VS
    Code"* in your org's Copilot policies (github.com). It is **enabled by
@@ -32,6 +36,9 @@ sign-off in writing first.
 ## Install (all local, no accounts beyond your existing GitHub login)
 
 ```sh
+# NOTE two different floors below: the SERVER needs Ollama ≥ 0.31.1 (qwen3.5
+#   tool templates); the VS Code EXTENSION integration needs ≥ 0.18.3. 0.31.1
+#   satisfies both, so just install current Ollama.
 # 1. Ollama ≥ 0.31.1 (fixes qwen3.5 tool templates): download from ollama.com
 #    or `brew install ollama`. Anonymous pulls; no account.
 # 2. This repo:
@@ -49,8 +56,10 @@ Extension-path version floors as of this writing (per Ollama's docs — re-check
 them at install time): Ollama ≥ 0.18.3, VS Code ≥ 1.113, Copilot Chat ≥ 0.41.0.
 BYOK covers **chat + agents only** — never inline completions —
 and local-model usage consumes **zero** Copilot AI credits (relevant since the
-June 2026 switch to token-metered credits: Enterprise seats carry ~$39/mo,
-promotionally $70 through Sep 1. Local workers are how you stay under it).
+June 2026 switch to token-metered credits: an Enterprise seat includes ~$39/mo
+of credits (temporarily raised to ~$70/mo through Sep 1, 2026), and Opus burns
+them fast. Local workers cost $0 of that — which is how you stay inside the
+allowance).
 
 ## Wire the agents
 
@@ -61,9 +70,12 @@ ordered fallback array, e.g. `["Claude Opus 4.6 (1M)", "Claude Opus 4.6"]` —
 match the exact picker names). Body: paste `skills/conduct/SKILL.md`'s body, or
 a pointer to it plus `policy/orchestrator.md`. Give it `agents: [worker-fast,
 worker-coder, skeptic]` as its dispatch allowlist. **This agent must be your
-main/selected agent** — VS Code forbids subagents costlier than the main model
-(a mispriced request silently falls back to the main model, so the direction
-Opus→cheap is safe; the reverse silently isn't).
+main/selected agent** — VS Code caps a subagent's model at the main agent's
+cost tier: request a *costlier* model for a subagent and it silently downgrades
+to the main model rather than erroring. That rule is harmless here (Opus is the
+most expensive thing in play, and every worker you dispatch is cheaper), but it
+means the design only works with Opus in the main seat — put a cheap model
+there and your "workers" would all silently become that cheap model too.
 
 **`worker-fast.agent.md`** / **`worker-coder.agent.md`** — model pinned to
 `qwen3.5:2b` / `qwen3.5:4b`. Note `qwen3.5:4b` is the in-editor lane's extra

@@ -42,13 +42,21 @@ SCORE="$RES/scorecard.md"
 
 pass=0; fail=0; skip=0; nogate=0; terr=0; total=0
 
+if [ -n "$only" ]; then
+  matches=0
+  for f in "$HERE"/tasks/*.md; do case "$(basename "$f" .md)" in "$only"*) matches=$((matches+1)) ;; esac; done
+  [ "$matches" -gt 0 ] || { echo "no eval task matches --only '$only' (tasks live in $HERE/tasks/)" >&2; exit 1; }
+fi
+
 for f in "$HERE"/tasks/*.md; do
   [ -f "$f" ] || continue
   name="$(basename "$f" .md)"
   if [ -n "$only" ]; then case "$name" in "$only"*) ;; *) continue ;; esac; fi
   total=$((total+1))
 
-  hdr() { sed -n "s/^#> $1: *//p" "$f" | head -1; }
+  # tr -d '\r' so a task file saved with CRLF endings doesn't yield 'coder\r'
+  # (a ghost 404 on the model name) or trailing-\r gate patterns.
+  hdr() { sed -n "s/^#> $1: *//p" "$f" | head -1 | tr -d '\r'; }
   role="$(hdr role)"; gate="$(hdr gate)"; gate_args="$(hdr gate_args)"
   contract="$(hdr contract)"; timeout="$(hdr timeout)"
   [ -n "$role_override" ] && role="$role_override"
@@ -57,11 +65,15 @@ for f in "$HERE"/tasks/*.md; do
   echo "==> $name  (role=$role gate=$gate)"
   cflag=""; [ "$contract" = "yes" ] && cflag="--contract"
 
-  grep -v '^#>' "$f" | "$BRIDGE" run --role "$role" --brief - --task-id "$name" \
+  # strip both the header lines and any CRLF from the brief body
+  grep -v '^#>' "$f" | tr -d '\r' | "$BRIDGE" run --role "$role" --brief - --task-id "$name" \
       --timeout "$timeout" $cflag > "$RES/$name.json"
   brc=$?
-  transport="$(jq -r '.transport' "$RES/$name.json" 2>/dev/null || echo parse_error)"
-  conformance="$(jq -r '.conformance' "$RES/$name.json" 2>/dev/null || echo -)"
+  # // "parse_error" inside jq covers an empty/zero-byte file too (bare jq -r
+  # on /dev/null returns success with no output, so the outer || never fires).
+  transport="$(jq -r '.transport // "parse_error"' "$RES/$name.json" 2>/dev/null || echo parse_error)"
+  [ -n "$transport" ] || transport=parse_error
+  conformance="$(jq -r '.conformance // "-"' "$RES/$name.json" 2>/dev/null || echo -)"
   toks="$(jq -r '.metrics.tok_s // 0' "$RES/$name.json" 2>/dev/null || echo 0)"
   wall="$(jq -r '.metrics.wall_s // 0' "$RES/$name.json" 2>/dev/null || echo 0)"
 

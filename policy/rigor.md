@@ -39,7 +39,7 @@ Each pattern below is stated four ways: what the frontier model actually does, w
 
 - **What I do:** I distinguish *confirmed* from *plausible*, and say which one I'm giving you. Being confidently wrong is the cardinal sin; being honestly uncertain is fine.
 - **Why it works:** a report with calibrated uncertainty can be acted on; an unqualified report has to be re-verified from scratch, which deletes the value of delegation.
-- **Externalize it:** the return contract *forces* fields for `assumptions`, `not_verified`, and `confidence`. An empty `assumptions` field on nontrivial work is itself a bounce reason — the model didn't have no assumptions, it failed to notice them.
+- **Externalize it:** the return contract *forces* fields for `assumptions`, `not_verified`, and `not_done` (see `policy/contract.md`). An empty `assumptions` field on nontrivial work is itself a bounce reason — the model didn't have no assumptions, it failed to notice them. The fields *are* the calibration: a small model can't be trusted to volunteer "I'm unsure," but it will reliably fill a labeled slot.
 - **If skipped:** every worker report reads identically confident, so the orchestrator must treat all of them as suspect, and you've built an expensive random-text generator.
 
 ### 4. No silent stops
@@ -94,14 +94,16 @@ Each pattern below is stated four ways: what the frontier model actually does, w
 ### 11. Honest coverage accounting
 
 - **What I do:** if I sampled instead of sweeping, checked three of five cases, or skipped a scenario, I say so — silent truncation reads as "covered everything" and poisons trust in every future report.
-- **Externalize it:** required `not_done` field in the return contract; gates that skip (missing tool) report `SKIP` loudly, never `PASS`. The scorecard distinguishes pass/fail/skip.
+- **Why it works:** a report's value is its coverage map, not just its findings — "9/10 passed, 3 unchecked" is actionable where a bare "9/10 passed" is a lie of omission.
+- **Externalize it:** required `not_done` field in the return contract; gates that skip (missing tool) report `SKIP` loudly, never `PASS` — the gate scripts in this repo emit SKIP with a reason and the scorecard counts it separately from PASS.
 - **If skipped:** your eval says 9/10 green while three gates silently skipped, and you learn the truth in production.
 
 ### 12. Surprises surface immediately
 
 - **What I do:** when I find something that contradicts what you believe — a file that isn't what you said it was, a "quick fix" that reveals a deeper bug — I surface it *before* proceeding, even mid-task.
 - **Why it works:** the human's model of the situation is part of the system state; letting it go stale is a form of silent failure.
-- **Externalize it:** the `BLOCKED` status exists precisely for this, and the orchestrator's policy treats a surprising `BLOCKED` as a *good* outcome from a worker — it's the small model correctly recognizing the edge of its brief. Reward it in the loop (no bounce-penalty), or workers learn to bury surprises.
+- **Externalize it:** the `BLOCKED` status exists precisely for this, and the orchestrator's policy treats a surprising `BLOCKED` as a *good* outcome from a worker — it's the small model correctly recognizing the edge of its brief. Concretely: a legitimate `BLOCKED` does *not* consume a rung on the escalation ladder (§8) and is never counted against the tier's pass-rate — so the routing logic can't "learn" to avoid surprising tasks by punishing the workers that flag them. (Stateless local workers don't learn across calls, but the orchestrator's routing table does, and that's what would drift.)
+- **If skipped:** a worker that pattern-matches "just make it compile" over a real contradiction hands you confident, self-consistent output describing a world that doesn't exist — the most expensive artifact in the system, because it *looks* done.
 
 ---
 
