@@ -46,7 +46,7 @@ Two retries max per tier, and the second retry requires a *changed* failure shap
 ## Hardware standing orders (M5 Air, 24GB, fanless, ~6-10GB free)
 
 - **Pre-flight before any local dispatch:** memory pressure must be normal (`bridge/ollama-task.sh` checks; override consciously, never accidentally). If Teams is mid-call, prefer the fast tier or a hosted tier — a swap-storm during a call is a firing offense for an agent system that's supposed to be invisible.
-- **Bursts, not marathons.** Leaf tasks sized to minutes of generation keep the fanless chassis out of its ~12-15-minute throttle window; a long queue of short tasks self-recovers between bursts, one long generation doesn't.
+- **Bursts, not marathons.** Leaf tasks sized to minutes of generation. (Honest basis: the 7-8B tiers barely throttle on this chassis — measured sustained loss is ~23% GPU under synthetic stress, and the 20-41% losses belong to 20GB-class models the roster excludes. Bursts are still policy: they keep heat away from the human's calls, and short leaf tasks are better briefs.)
 - **Context discipline is RAM discipline.** Default `num_ctx` 8K; 16K only for the reviewer role; every KV byte is multiplied by parallel slots.
 - **Idle = unload.** Short `OLLAMA_KEEP_ALIVE` so the model gives RAM back to the meeting apps between work sessions. Reload latency is seconds; it's fine.
 

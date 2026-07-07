@@ -28,7 +28,8 @@ produce plausible summaries nobody can trust; a sequence of verified sittings
 produces an expert.
 
 **2. Cheap draft.** Send the code (whole file(s), not fragments) to the local
-reviewer tier — `bridge/ollama-task.sh run --role reviewer --brief <file>` or
+reviewer tier — `bridge/ollama-task.sh run --role reviewer --brief <file>`
+(path relative to the airloom checkout: `$AIRLOOM_ROOT` or the plugin root) or
 your host's cheap model — asking for: what it does, why it's probably shaped
 this way, non-obvious intent, smells, and an explicit VERIFIED-vs-INFERRED
 label on every claim.

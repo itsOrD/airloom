@@ -33,9 +33,11 @@ instead of editing the plugin copy.
 | **Local via runner** | `airloom-local-runner` (Haiku plumbing agent) → `bridge/ollama-task.sh` | High-volume mechanical work, private/offline work, C# batch codegen — anything where free beats fast |
 | **Local direct** | orchestrator runs the bridge itself in Bash | One-off local dispatches where a runner agent is overhead |
 
-Model resolution for subagents (current, verified): `CLAUDE_CODE_SUBAGENT_MODEL`
-env → per-invocation param → agent frontmatter → inherit. The frontmatter
-`model:` fields work as of v2.1.196+.
+Model resolution for subagents, as of this writing (re-verify against current
+docs when the harness updates): `CLAUDE_CODE_SUBAGENT_MODEL` env →
+per-invocation param → agent frontmatter → inherit. Frontmatter `model:` had a
+period of being ignored (fixed around v2.1.196 per changelog) — hence the
+version pin above.
 
 ## Local roster notes specific to this profile
 

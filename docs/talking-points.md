@@ -24,7 +24,7 @@ carries the citations).
    costs 5 GB and a swap-storm during someone's standup.
 
 5. **"Decode is bandwidth-bound: 153 GB/s over ~5 GB of weights is a ~30 tok/s ceiling for our 7B — and that class barely thermal-throttles at all."**
-   The throttle horror stories (20-40% loss) belong to 20 GB-class models on
+   The throttle horror stories (20-41% loss) belong to 20 GB-class models on
    marathons; measured sustained-GPU loss on the M5 Air is ~23% under synthetic
    stress. Small models don't saturate the envelope. We size tasks as bursts
    anyway — short leaf tasks are better briefs.

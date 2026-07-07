@@ -45,8 +45,9 @@ ollama/install.sh --with-heavy   # optional 14B tier (9GB — read the roster no
 ollama launch vscode         # registers local models in the Copilot model picker
 ```
 
-Requirements for the extension path: Ollama ≥ 0.18.3, VS Code ≥ 1.113, Copilot
-Chat ≥ 0.41.0. BYOK covers **chat + agents only** — never inline completions —
+Extension-path version floors as of this writing (per Ollama's docs — re-check
+them at install time): Ollama ≥ 0.18.3, VS Code ≥ 1.113, Copilot Chat ≥ 0.41.0.
+BYOK covers **chat + agents only** — never inline completions —
 and local-model usage consumes **zero** Copilot AI credits (relevant since the
 June 2026 switch to token-metered credits: Enterprise seats carry ~$39/mo,
 promotionally $70 through Sep 1. Local workers are how you stay under it).

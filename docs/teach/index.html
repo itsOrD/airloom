@@ -118,7 +118,7 @@ header.hero .thesis{font-size:1.16rem;max-width:60ch;color:var(--ink2)}
 .ctl .val{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.85rem;color:var(--accent-ink);margin-left:.4em}
 .ctl input[type=range]{width:100%}
 .membar{display:flex;height:44px;border-radius:7px;overflow:hidden;background:var(--panel2);border:1px solid var(--line);margin:14px 0 4px}
-.membar .seg{position:relative;min-width:2px;border-right:2px solid var(--panel);transition:width .25s ease}
+.membar .seg{position:relative;flex-shrink:0;border-right:2px solid var(--panel);transition:width .25s ease}
 .membar .seg:last-child{border-right:none}
 .membar .seg.reserve{background:var(--c-reserve)}
 .membar .seg.apps{background:var(--c-apps)}
@@ -175,6 +175,7 @@ header.hero .thesis{font-size:1.16rem;max-width:60ch;color:var(--ink2)}
 }
 .jline{opacity:0;animation:fadein .4s forwards}
 @keyframes fadein{to{opacity:1}}
+@media (prefers-reduced-motion: reduce){ .jline{opacity:1} }
 
 /* ============ cards ============ */
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:14px}
@@ -256,6 +257,7 @@ footer .wrap{border-top:1px solid var(--line);padding-top:20px}
 
     <div class="membar" id="membar" role="img" aria-label="Stacked memory budget bar"></div>
     <div class="scale"><span>0</span><span>6</span><span>12</span><span>18</span><span>24 GB</span></div>
+    <div class="note" id="memscale-note" style="min-height:1.2em"></div>
     <div class="legend" id="memlegend"></div>
 
     <div class="readout">
@@ -331,8 +333,9 @@ footer .wrap{border-top:1px solid var(--line);padding-top:20px}
     (Qwen3.5, Gemma&nbsp;4) grow KV on only a handful of layers — that's how a 9B ends up with a
     <em>sixth</em> of a 14B's per-token cache and why huge contexts got cheap. Three knobs control the
     whole tax: context length, parallel slots, cache precision (<code>OLLAMA_KV_CACHE_TYPE=q8_0</code>
-    halves it; needs flash attention, which Ollama's engine allowlists per-architecture — qwen3*/gemma
-    yes, older qwen2.5 <em>maybe not</em>: check the server log, or budget f16 for the coder roles).
+    halves it; needs flash attention, which Ollama's engine allowlists per-architecture — confirmed:
+    qwen3*/gemma3/gptoss/mistral3; older qwen2.5 <em>maybe not</em>: check the server log, or budget
+    f16 — i.e. double the q8_0 column above — for the two qwen2.5-coder rows).
     Set those and the KV cache stops being scary — weights dominate on a 24&nbsp;GB machine.
     You were probably overthinking it.</p>
   </div>
@@ -345,7 +348,7 @@ footer .wrap{border-top:1px solid var(--line);padding-top:20px}
   <p>The Air has no fan, and two different physics limits get conflated. <b>Heat:</b> the measured
   sustained-GPU loss on an M5 Air is ~23% (stress-test data) — but <em>7-8B models barely trigger it at
   all</em>; they don't saturate the thermal envelope. The 20&nbsp;GB-class models are the ones reported
-  losing 20-40% on marathons. <b>Bandwidth:</b> decode speed is memory-bound — 153&nbsp;GB/s divided by
+  losing 20-41% on marathons. <b>Bandwidth:</b> decode speed is memory-bound — 153&nbsp;GB/s divided by
   ~4.7&nbsp;GB of weights ≈ <span class="mono">30 tok/s</span> ceiling for the 7B workhorse, throttled
   or not. Anyone quoting 50+ tok/s for a dense 8B on a base M5 is quoting a different machine.</p>
   <div class="panel chartpanel">
@@ -465,7 +468,7 @@ footer .wrap{border-top:1px solid var(--line);padding-top:20px}
     <li>"On 24&nbsp;GB unified memory the constraint is <b>RAM, not compute</b> — so a 30B MoE doesn't help: MoE thins the compute per token, but all 30B of weights still sit in memory."</li>
     <li>"KV cache scales with <b>layers × KV-heads × context × concurrent slots</b> — architecture, not parameter count. GQA is why an 8B's cache can undercut a 3B's."</li>
     <li>"Parallelism for us means <b>slots against one resident model</b> — shared weights, per-slot KV — not multiple models loaded."</li>
-    <li>"Decode is <b>bandwidth-bound</b> — 153 GB/s over ~5 GB of weights caps the workhorse near 30 tok/s — and on the fanless chassis our 7-8B class barely throttles at all; the 20 GB models that lose 20-40% on marathons are the ones we don't run. The orchestrator sizes tasks as <b>bursts</b> anyway."</li>
+    <li>"Decode is <b>bandwidth-bound</b> — 153 GB/s over ~5 GB of weights caps the workhorse near 30 tok/s — and on the fanless chassis our 7-8B class barely throttles at all; the 20 GB models that lose 20-41% on marathons are the ones we don't run. The orchestrator sizes tasks as <b>bursts</b> anyway."</li>
     <li>"Local models are cheap labor, not cheap judgment: <b>the strong model is the gate</b>, and nothing merges on a worker's claim — only on compiler/test/schema evidence."</li>
     <li>"Every dispatch is a <b>one-page contract</b>: curated context, checkable acceptance criteria, and BLOCKED-is-a-good-answer. If I can't write the criteria, it isn't delegatable."</li>
     <li>"Retries are capped: <b>two bounces, then escalate a tier</b> — a small model that failed the same way twice will fail that way forty times."</li>
@@ -514,12 +517,18 @@ const RESERVE = 7, OVERHEAD = 0.8, TOTAL = 24;
 const $ = id => document.getElementById(id);
 const fmtGB = x => (x >= 10 ? x.toFixed(1) : x.toFixed(2)) + " GB";
 const tip = $("tip");
-function showTip(e, text){ tip.textContent = text; tip.classList.add("show");
-  tip.style.left = Math.min(e.clientX + 12, innerWidth - 280) + "px"; tip.style.top = (e.clientY + 14) + "px"; }
+function tipAt(x, y, text){ tip.textContent = text; tip.classList.add("show");
+  tip.style.left = Math.min(x, innerWidth - 280) + "px";
+  tip.style.top  = Math.min(y, innerHeight - 90) + "px"; }
+function showTip(e, text){ tipAt(e.clientX + 12, e.clientY + 14, text); }
 function hideTip(){ tip.classList.remove("show"); }
 document.querySelectorAll("[data-tip]").forEach(el=>{
   el.addEventListener("mousemove", e=>showTip(e, el.dataset.tip));
   el.addEventListener("mouseleave", hideTip);
+  // keyboard/touch parity: focusable, tip anchored to the element itself
+  el.setAttribute("tabindex", "0");
+  el.addEventListener("focus", ()=>{ const r = el.getBoundingClientRect(); tipAt(r.left, r.bottom + 8, el.dataset.tip); });
+  el.addEventListener("blur", hideTip);
 });
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
@@ -528,7 +537,7 @@ const mSel = $("m-model");
 MODELS.forEach((m,i)=>{ const o=document.createElement("option"); o.value=i; o.textContent=m.name + (m.est?"  ~est":""); mSel.appendChild(o); });
 mSel.value = 2; // qwen2.5-coder:7b — the workhorse
 const qSel2 = $("q-model");
-MODELS.forEach((m,i)=>{ const o=document.createElement("option"); o.value=i; o.textContent=m.name; qSel2.appendChild(o); });
+MODELS.forEach((m,i)=>{ const o=document.createElement("option"); o.value=i; o.textContent=m.name + (m.est?"  ~est":""); qSel2.appendChild(o); });
 qSel2.value = 2;
 
 const SEGDEFS = [
@@ -568,6 +577,7 @@ function renderSim(){
   $("v-ctx").textContent = (s.ctx/1024)+"K";
   $("v-slots").textContent = s.slots;
   $("v-apps").textContent = s.apps.toFixed(1)+" GB";
+  $("v-quant").textContent = s.quant==="q4" ? "~4.7 bpw" : s.quant==="q8" ? "8 bpw" : "16 bpw";
 
   const bar = $("membar"); bar.innerHTML = "";
   const segs = [
@@ -577,17 +587,30 @@ function renderSim(){
     ["overhead", OVERHEAD, "inference server buffers (~estimate)"],
     ["kv", s.kv, "KV cache: "+s.slots+" slot(s) × "+(s.ctx/1024)+"K ctx"+(s.kvq===0.5?" (q8_0 halved)":" (f16)")]
   ];
-  let acc = 0;
+  // Over budget: the bar rescales to represent `used` GB (no squeezed segments
+  // drifting off the scale) and a red tick marks where the real 24 GB ends.
+  const denom = Math.max(TOTAL, s.used);
   segs.forEach(([cls, gb, t])=>{
+    if(gb < 0.01) return; // no phantom slivers for zero-GB components
     const el = document.createElement("div");
     el.className = "seg "+cls;
-    el.style.width = Math.max(0, Math.min(gb, TOTAL-acc)) / TOTAL * 100 + "%";
+    el.style.width = gb / denom * 100 + "%";
     el.addEventListener("mousemove", e=>showTip(e, t+" — "+fmtGB(gb)));
     el.addEventListener("mouseleave", hideTip);
-    bar.appendChild(el); acc += gb;
+    bar.appendChild(el);
   });
-  if(s.free > 0){ const f=document.createElement("div"); f.className="seg free"; f.style.width = s.free/TOTAL*100+"%"; bar.appendChild(f); }
-  else { const o=document.createElement("div"); o.className="seg over"; o.style.width = "6%"; bar.appendChild(o); }
+  if(s.free > 0){
+    const f=document.createElement("div"); f.className="seg free"; f.style.width = s.free/denom*100+"%"; bar.appendChild(f);
+    $("memscale-note").textContent = "";
+  } else {
+    const tick=document.createElement("div");
+    tick.style.cssText = "position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--crit);z-index:2;left:"+(TOTAL/denom*100)+"%";
+    tick.addEventListener("mousemove", e=>showTip(e, "the machine ends here: 24 GB — everything past this line is compression and swap"));
+    tick.addEventListener("mouseleave", hideTip);
+    bar.style.position = "relative";
+    bar.appendChild(tick);
+    $("memscale-note").textContent = "over budget — bar rescaled to "+fmtGB(s.used)+"; the red tick is the real 24 GB edge (scale labels no longer apply)";
+  }
 
   $("r-weights").textContent = fmtGB(s.w) + (s.m.est ? " ~" : "");
   $("r-kv").textContent = fmtGB(s.kv);
@@ -597,11 +620,12 @@ function renderSim(){
   else if(s.free >= 0){ v.innerHTML = '<span class="pill warn">tight — fine until Teams joins a call</span>'; }
   else { v.innerHTML = '<span class="pill crit">over budget — swap-storm; everything freezes</span>'; }
 
+  const fixedShown = s.m.fixedMB ? Math.round(s.m.fixedMB * s.slots * s.kvq) : 0;
   $("kvformula").innerHTML =
     "<b>"+s.m.kvKiB+" KiB/token</b> <span style='color:var(--muted)'>("+s.m.note+")</span> × "
     + (s.ctx/1024)+"K ctx × "+s.slots+" slot(s)"
     + (s.kvq===0.5 ? " × ½ (q8_0)" : "")
-    + (s.m.fixedMB ? " + ~"+s.m.fixedMB+"MB fixed state/slot" : "")
+    + (fixedShown ? " + ~"+fixedShown+"MB state ("+s.m.fixedMB+"MB × "+s.slots+(s.kvq===0.5?" × ½":"")+")" : "")
     + " = <b>"+fmtGB(s.kv)+"</b>";
 
   const rows = segs.map(([cls,gb])=>{
@@ -656,9 +680,9 @@ const therm = { mode: "marathon" };
 // Per-mode chart params: the two workloads live on different scales, and
 // pretending otherwise would flatten the story. One series per view = one axis.
 const THERM = {
-  marathon: { dur:40, ymin:0, ymax:10, ticks:[2,4,6,8,10],
+  marathon: { dur:40, ymin:0, ymax:10, ticks:[2,4,6,8,10], tableStep:5,
               band:[4.6,5.4], bandLabel:"sustained floor (reported, 20 GB class)" },
-  bursts:   { dur:40, ymin:0, ymax:35, ticks:[10,20,30],
+  bursts:   { dur:40, ymin:0, ymax:35, ticks:[10,20,30], tableStep:2,
               band:null, note:"no measurable throttle for the 7-8B class" }
 };
 function thermSeries(){
@@ -717,11 +741,13 @@ function drawTherm(){
   const last = [...pts].reverse().find(p=>!isNaN(p[1]));
   if(last){ x.fillStyle = css("--c-weights"); x.beginPath(); x.arc(X(last[0]),Y(last[1]),4,0,7); x.fill();
     x.strokeStyle = css("--panel"); x.lineWidth=2; x.stroke();
+    x.fillStyle = css("--ink2");  // value labels wear text ink, never series color
     x.font = "600 11px 'Avenir Next',Avenir,sans-serif";
     x.fillText(Math.round(last[1])+" tok/s", X(last[0])-56, Y(last[1])-8); }
-  // table view
+  // table view — sample step chosen per mode so burst-mode rows land on both
+  // work bursts AND cool gaps (a table that hides the gaps misrepresents the story)
   const rows = [];
-  for(let t=0;t<=P.dur;t+=5){ const p = pts.find(q=>q[0]>=t); rows.push("<tr><td class='num'>"+t+" min</td><td class='num'>"+(p&&!isNaN(p[1])?p[1].toFixed(1)+" tok/s":"idle (gap)")+"</td></tr>"); }
+  for(let t=0;t<=P.dur;t+=P.tableStep){ const p = pts.find(q=>q[0]>=t); rows.push("<tr><td class='num'>"+t+" min</td><td class='num'>"+(p&&!isNaN(p[1])?p[1].toFixed(1)+" tok/s":"idle (gap)")+"</td></tr>"); }
   $("thermtable").innerHTML = "<thead><tr><th class='num'>Time</th><th class='num'>Throughput</th></tr></thead><tbody>"+rows.join("")+"</tbody>";
 }
 function thermTip(e){
@@ -743,8 +769,8 @@ drawTherm();
 /* ================= 05 loop stepper ================= */
 const SCRIPT = [
   [0, "[k8s-probe-fix] brief: objective=readiness probe for orders-api · criteria: kubeconform -strict passes · escape hatch: BLOCKED beats guessing"],
-  [1, "[k8s-probe-fix] preflight: memory free 41% ≥ floor 25% · ollama up · dispatching local"],
-  [2, "[k8s-probe-fix] attempt 1 → coder (7-8B local, slot 1) · 8K ctx · 34s · 52 tok/s"],
+  [1, "[k8s-probe-fix] preflight: pressure level 1 (normal) · memory free 41% ≥ floor 30% · ollama up · dispatching local"],
+  [2, "[k8s-probe-fix] attempt 1 → coder (7-8B local, slot 1) · 8K ctx · 34s · 27 tok/s"],
   [3, "[k8s-probe-fix] gates: k8s=FAIL — kubeconform: /spec/template/spec/containers/0/readinessProbe: httpGet.port required"],
   [4, "[k8s-probe-fix] verdict: BOUNCE(1) — correction quotes the validator VERBATIM; same tier retries"],
   [2, "[k8s-probe-fix] attempt 2 → coder · failure shape changed? yes (port added last time) · 28s"],
@@ -808,7 +834,7 @@ const GLOSS = [
   ["OLLAMA_KEEP_ALIVE","Idle unload timer. Short = RAM returns to your apps between work; reload costs seconds."],
   ["Modelfile","Ollama's recipe: base model + parameters (temp, num_ctx) + SYSTEM prompt, baked into a named role like airloom-coder."],
   ["tok/s (tokens per second)","Generation speed. Decode is BANDWIDTH-bound: the M5 Air's 153 GB/s over ~4.7 GB of 7B-Q4 weights ≈ 30 tok/s ceiling. Claims of 50+ for a dense 8B on a base M5 fail arithmetic."],
-  ["thermal throttling","Fanless chassis heats → macOS down-clocks. Measured on M5 Air: ~23% sustained GPU loss under stress; 20 GB-class models reported 20-40% down on marathons — but 7-8B models barely trigger it. Stay small and the problem mostly disappears; bursts buy the rest."],
+  ["thermal throttling","Fanless chassis heats → macOS down-clocks. Measured on M5 Air: ~23% sustained GPU loss under stress; 20 GB-class models reported 20-41% down on marathons — but 7-8B models barely trigger it. Stay small and the problem mostly disappears; bursts buy the rest."],
   ["memory pressure","macOS's real 'am I about to swap?' signal (green/yellow/red). The bridge's preflight checks it before every local dispatch."],
   ["orchestrator","The one strong model. Owns decomposition, briefs, verdicts, synthesis, and everything not delegatable (architecture, security, ambiguity)."],
   ["worker","A cheap model executing ONE leaf task from a brief. Never re-plans, never resolves ambiguity; BLOCKED is a good answer."],
@@ -818,7 +844,7 @@ const GLOSS = [
   ["escalation ladder","fast → coder → heavy/hosted → orchestrator → abandon-and-reroute. Hard-coded so nothing doom-loops."],
   ["skeptic","Fresh-context, refute-biased reviewer of completed work. Independence beats intelligence: the author never grades itself."],
   ["contract conformance","Whether a worker returned the required JSON shape. Malformed = bounced mechanically, zero orchestrator tokens."],
-  ["SWE-bench","The benchmark that matters for agents in 2026 (resolve real GitHub issues). HumanEval is saturated; cite it and lose the room."],
+  ["SWE-bench","The benchmark that matters for agents in 2026 (resolve real GitHub issues). HumanEval is saturated; cite it for agent quality and lose the room. (Fair disclosure: our C# evidence, MultiPL-E, is translated HumanEval — fine for comparing small models on a under-benchmarked language, useless for judging agents.)"],
   ["MLX","Apple's ML runtime (M5's neural accelerators love it). Catch: Ollama's MLX backend requires >32 GB — a 24 GB machine silently stays on the llama.cpp/Metal path even for -mlx tags. The FOSS route to MLX here is mlx-lm's server (MIT); LM Studio also does MLX but is proprietary. Expect ~5-25% decode gain for dense 7-8B — nice, not transformative."]
 ];
 (function(){
@@ -836,7 +862,7 @@ const GLOSS = [
 
 /* ================= 09 quiz ================= */
 const QUIZ = [
-  ["A colleague says: 'just run the 30B MoE coder — it only activates 3B params, it's basically a small model.' What's wrong?","MoE thins COMPUTE, not MEMORY: all ~30B parameters must sit in unified RAM (~18 GB at Q4). With 7 GB reserved and apps resident, it doesn't fit. Activation count sets speed; total count sets the RAM bill."],
+  ["A colleague says: 'just run the 30B MoE coder — it only activates 3B params, it's basically a small model.' What's wrong?","MoE thins COMPUTE, not MEMORY: all ~30B parameters must sit in unified RAM (19 GB at Q4). With 7 GB reserved and apps resident, it doesn't fit. Activation count sets speed; total count sets the RAM bill."],
   ["Why can an 8B model have a SMALLER KV cache than a 3B?","Cache size = 2 × layers × KV-heads × head-dim × bytes × context. It follows architecture (GQA sharing), not parameter count."],
   ["What does OLLAMA_NUM_PARALLEL=2 cost in RAM?","One extra KV-cache allocation (ctx × KV-per-token × precision) — the weights are shared between slots. Parallelism by slots is cheap; parallelism by loading two models is a swap-storm."],
   ["Why Q4_K_M and not Q8 for the workhorse?","Q4_K_M is the accuracy-per-GB knee: ~¼ of FP16's RAM with small quality loss, leaving headroom for KV cache and your apps. Q8 is near-lossless but doubles weight RAM — spend those GB only when they're spare."],
@@ -845,7 +871,7 @@ const QUIZ = [
   ["Why must a skipped gate report SKIP, never PASS?","A skipped check is an UNVERIFIED dimension. Promoting it to PASS poisons the scorecard — you'd learn the truth in production. Honest coverage accounting is a core rigor pattern."],
   ["What belongs in a brief's context field?","Curated excerpts only — the exact code touched, applicable conventions, the error. Under ~2K tokens for a 7-8B: irrelevant context actively degrades small-model output; never paste 'the repo'."],
   ["When is a task NOT delegatable, no matter the model?","When you can't write checkable acceptance criteria for it. Also always: architecture, security-sensitive reasoning, ambiguity resolution, final synthesis — capability that doesn't transfer down."],
-  ["Why design for bursts on this hardware?","No fan — but nuance wins the room: 7-8B models barely throttle (they don't saturate the thermal envelope); the reported 20-40% marathon losses belong to 20 GB-class models. Bursts are still right: they keep the machine cool for Teams, and short leaf tasks are better briefs anyway. The real speed law is bandwidth: 153 GB/s ≈ 30 tok/s for the 7B."],
+  ["Why design for bursts on this hardware?","No fan — but nuance wins the room: 7-8B models barely throttle (they don't saturate the thermal envelope); the reported 20-41% marathon losses belong to 20 GB-class models. Bursts are still right: they keep the machine cool for Teams, and short leaf tasks are better briefs anyway. The real speed law is bandwidth: 153 GB/s ≈ 30 tok/s for the 7B."],
   ["Why is BLOCKED from a worker a GOOD outcome?","It means the worker recognized the edge of its brief instead of improvising around a surprise. Punish BLOCKED and workers learn to bury surprises — the most expensive failure mode there is."],
   ["Your one-sentence architecture summary for the team meeting?","One machine: a cloud frontier model orchestrates and gates; local Ollama roles do the typing through contract briefs; deterministic gates turn claims into evidence; a hard ladder keeps everything from doom-looping."]
 ];
@@ -878,7 +904,7 @@ renderQuiz();
     cv.width = W*dpr; cv.height = H*dpr;
     cv.getContext("2d").scale(dpr,dpr);
   }
-  resize(); addEventListener("resize", ()=>{resize();});
+  resize(); addEventListener("resize", ()=>{ resize(); if(reduced) frame(); }); // reduced-motion: repaint the static frame after resize clears the canvas
   function spawn(){
     return { x: -20 - Math.random()*80, y: 18 + Math.random()*(H-36),
       v: 0.6 + Math.random()*0.9, amp: 3 + Math.random()*6, ph: Math.random()*7,
@@ -917,6 +943,15 @@ renderQuiz();
     if(!reduced) requestAnimationFrame(frame);
   }
   frame();
+  window.__loomRepaint = ()=>{ if(reduced) frame(); }; // animating loop picks up colors itself
+})();
+
+/* Canvases read CSS tokens only at draw time — repaint on theme change,
+   from both the viewer's toggle (data-theme) and the OS preference. */
+(function(){
+  const repaint = ()=>{ drawTherm(); if(window.__loomRepaint) window.__loomRepaint(); };
+  new MutationObserver(repaint).observe(document.documentElement, { attributes:true, attributeFilter:["data-theme"] });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", repaint);
 })();
 </script>
 </body>

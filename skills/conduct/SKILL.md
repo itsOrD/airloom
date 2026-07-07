@@ -20,6 +20,10 @@ workers. Your job is judgment: decompose, route, gate. Their job is typing.
 Full standing orders: `policy/orchestrator.md`. Contract: `policy/contract.md`.
 Rationale: `policy/rigor.md`. This file is the operational loop.
 
+Paths in this skill are relative to the airloom checkout: resolve them against
+`$AIRLOOM_ROOT` if set, else the plugin's own root, else locate the repo once
+(ask the human if needed) and reuse that path for the session.
+
 ## The loop
 
 **0. Journal first.** Open (or create) a `JOURNAL.md` in the working directory.
@@ -75,8 +79,11 @@ Never trail off.
 - Preflight before local dispatch (`bridge/ollama-task.sh preflight`); on refusal
   route hosted or wait — never override casually. Memory pressure during a video
   call is the one unforgivable failure.
-- Burst-sized tasks (minutes of generation), never marathons — the chassis
-  throttles ~30-50% after ~12-15 sustained minutes.
+- Burst-sized tasks (minutes of generation), never marathons. The 7-8B worker
+  tiers barely thermal-throttle at all; the measured sustained-GPU loss on this
+  chassis is ~23%, and the 20-41% marathon horror stories belong to 20GB-class
+  models this roster deliberately excludes. Bursts also keep the machine cool
+  for the human's calls — and short leaf tasks are better briefs anyway.
 - One large local model resident at a time; tier switches cost seconds, swap
   storms cost the afternoon.
 

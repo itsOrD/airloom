@@ -30,9 +30,11 @@ goose#6883).
   if you consolidate to one family.
 - **`granite4.1:8b`** (5.3 GB, Apache-2.0, 128K) — IBM's "boring but reliable"
   tool/JSON worker; strong structured-output training; no C# benchmark found.
-- **`gemma4:12b`** (7.6 GB, 256K) — modern heavy alternative; multi-token
-  prediction decodes ~90% faster on Apple Silicon since Ollama v0.31.1; license
-  is Google's custom Gemma terms by history — verify before work use.
+- **`gemma4:12b`** (7.6 GB, 256K) — modern heavy alternative; Ollama v0.31.1
+  added multi-token prediction for it (large decode gains *reported* — MTP can
+  legitimately beat the single-token bandwidth ceiling by emitting several
+  tokens per memory pass, but the figure is unmeasured here); license is
+  Google's custom Gemma terms by history — verify before work use.
 - **`phi4-mini`** (2.5 GB, MIT) — fast-tier fallback.
 - **`qwen3-coder:30b-a3b`** (19 GB MoE) — impossible at work (arithmetic:
   ~6-10 GB free), viable solo on the personal profile. All 30B resident; ~3B

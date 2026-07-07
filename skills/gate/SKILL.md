@@ -15,7 +15,8 @@ metadata:
 
 Workers optimize for appearing done. The gate converts appearance into evidence
 (`policy/rigor.md` §1). Nothing is accepted on a worker's word — or on yours,
-when you authored it.
+when you authored it. (Paths here are relative to the airloom checkout —
+`$AIRLOOM_ROOT` if set, else the plugin root.)
 
 ## Order of operations
 
