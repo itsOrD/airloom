@@ -71,7 +71,13 @@ with architecture, not parameters.
    qwen2.5-coder roles until you've seen otherwise.
 4. **Preflight before load**: `sysctl -n kern.memorystatus_vm_pressure_level`
    must be 1 (2=warn, 4=critical — values verified against XNU source), free
-   ≥30%. `bridge/ollama-task.sh preflight` does this.
+   ≥30%. `bridge/ollama-task.sh preflight` does this. Known tension, on
+   purpose: 30% of 24 GB ≈ 7.2 GB, the *top* of the work profile's normal
+   6-10 GB free band — so at the tight end the default refuses local dispatch.
+   That refusal is the conservative call (loading 5 GB into 6 GB free is how
+   swap-storms start), but it's a dial, not a law: `AIRLOOM_MIN_FREE_PCT=25`
+   is reasonable for the fast tier, and the free % counts purgeable memory,
+   so it usually reads higher than Activity Monitor's "free".
 5. **MLX on this machine**: Ollama's MLX backend needs >32 GB — a 24 GB Mac
    silently stays on llama.cpp/Metal even for `-mlx` tags. FOSS route if you
    want the ~5-25% dense-model decode gain: `mlx-lm` server (MIT) with

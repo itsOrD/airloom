@@ -66,7 +66,9 @@ main/selected agent** — VS Code forbids subagents costlier than the main model
 Opus→cheap is safe; the reverse silently isn't).
 
 **`worker-fast.agent.md`** / **`worker-coder.agent.md`** — model pinned to
-`qwen3.5:2b` / `qwen3.5:4b` (**not** qwen2.5-coder: in-editor agent mode needs
+`qwen3.5:2b` / `qwen3.5:4b`. Note `qwen3.5:4b` is the in-editor lane's extra
+pull — the default roster install doesn't include it: `ollama pull qwen3.5:4b`
+(3.4 GB). (**Not** qwen2.5-coder: in-editor agent mode needs
 native tool-calling, which is qwen3.5's strength and qwen2.5-coder's known
 weakness; models without tool support don't even appear in the agent picker).
 Body: paste `agents/worker.md`'s body (the brief-execution rules). Keep each

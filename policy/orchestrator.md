@@ -15,14 +15,15 @@ Decide the execution tier per leaf task. Default downward (cheapest tier that pl
 
 | Task class | Tier | Why |
 |---|---|---|
-| Boilerplate, renames, mechanical edits, commit messages, summaries of single files | **fast** (local 3-4B) | High volume, low ambiguity, gates catch failures cheaply |
-| Function/class implementation from a tight spec, Dockerfiles, k8s manifests, JSON transforms, unit tests, code explanation drafts | **coder** (local 7-8B) | The workhorse; C# quality is adequate *under gates*, not alone |
+| Boilerplate, renames, mechanical edits, commit messages, summaries of single files | **fast** (local ~2B) | High volume, low ambiguity, gates catch failures cheaply |
+| Function/class implementation from a tight spec, Dockerfiles, k8s manifests, JSON transforms, unit tests | **coder** (local 7-8B) | The workhorse; C# quality is adequate *under gates*, not alone |
+| Explain/review drafts, fresh-eyes reads of nontrivial artifacts | **reviewer** (local 9B-class, temp 0, bigger ctx) | A role, not an escalation rung — always fresh context, never the author |
 | Multi-file coherence, tricky refactors, anything the coder bounced twice | **heavy** (local 14B, solo — close apps) or hosted mid-tier if available (personal machine: Sonnet) | More capability; costs RAM or tokens |
 | Architecture, security, ambiguity, final review, anything customer/main-branch-facing | **orchestrator (you)** | Not delegatable — ever |
 
 **Parallel vs sequential (you have the freedom; here are the rules):**
 
-- N **independent** leaf tasks, each small → dispatch in parallel against the loaded local model (`OLLAMA_NUM_PARALLEL` slots share weights; each slot costs only its KV cache). 2-3 wide max on 24GB.
+- N **independent** leaf tasks, each small → dispatch in parallel against the loaded local model (`OLLAMA_NUM_PARALLEL` slots share weights; each slot costs only its KV cache). Width = the server's slot count — `ollama/serve.env` ships 2; a third concurrent dispatch just queues. Raise slots only with the KV arithmetic in hand.
 - Tasks needing **cross-file coherence** → one worker, sequential, bigger context. Parallelism across a shared invariant is how you get four locally-consistent, mutually-incompatible edits.
 - **Never load two large models simultaneously** on this hardware. Tier switches (7-8B ↔ 14B) cost a reload measured in seconds; RAM exhaustion costs a swap-storm measured in minutes of everything (including Teams) freezing.
 
@@ -32,9 +33,9 @@ Decide the execution tier per leaf task. Default downward (cheapest tier that pl
 attempt 1: chosen tier, brief per policy/contract.md
   ↓ gate fails / criteria unmet
 bounce 1: SAME tier + specific gate-fed corrections (verbatim compiler/test errors)
-  ↓ same shape of failure
-bounce 2: same tier, only if failure shape CHANGED (new info = the retry has purpose)
-  ↓
+  ↓ failure shape CHANGED (new info = a retry has purpose)
+bounce 2: same tier, corrections again
+  ↓ same shape twice, or bounce 2 fails
 escalate: next tier up (fast→coder→heavy→you)
   ↓ you fail it too
 abandon: record ABANDON(why) in journal; reroute this task class permanently;
@@ -46,7 +47,7 @@ Two retries max per tier, and the second retry requires a *changed* failure shap
 ## Hardware standing orders (M5 Air, 24GB, fanless, ~6-10GB free)
 
 - **Pre-flight before any local dispatch:** memory pressure must be normal (`bridge/ollama-task.sh` checks; override consciously, never accidentally). If Teams is mid-call, prefer the fast tier or a hosted tier — a swap-storm during a call is a firing offense for an agent system that's supposed to be invisible.
-- **Bursts, not marathons.** Leaf tasks sized to minutes of generation. (Honest basis: the 7-8B tiers barely throttle on this chassis — measured sustained loss is ~23% GPU under synthetic stress, and the 20-41% losses belong to 20GB-class models the roster excludes. Bursts are still policy: they keep heat away from the human's calls, and short leaf tasks are better briefs.)
+- **Bursts, not marathons.** Leaf tasks sized to minutes of generation. (Honest basis: LLM-scale reports show little measurable throttle for the 7-8B tiers; the chassis-level worst case is ~23% GPU under sustained synthetic stress, and the 20-41% marathon losses belong to 20GB-class models the roster excludes. Bursts are still policy: they keep heat away from the human's calls, and short leaf tasks are better briefs.)
 - **Context discipline is RAM discipline.** Default `num_ctx` 8K; 16K only for the reviewer role; every KV byte is multiplied by parallel slots.
 - **Idle = unload.** Short `OLLAMA_KEEP_ALIVE` so the model gives RAM back to the meeting apps between work sessions. Reload latency is seconds; it's fine.
 

@@ -103,9 +103,9 @@ run)
       --role) role="${2:?}"; shift 2 ;;
       --brief) brief_src="${2:?}"; shift 2 ;;
       --task-id) task_id="${2:?}"; shift 2 ;;
-      --ctx) ctx="${2:?}"; shift 2 ;;
-      --temp) temp="${2:?}"; shift 2 ;;
-      --timeout) timeout="${2:?}"; shift 2 ;;
+      --ctx) ctx="${2:?}"; case "$ctx" in ''|*[!0-9]*) echo "--ctx must be an integer" >&2; usage ;; esac; shift 2 ;;
+      --temp) temp="${2:?}"; case "$temp" in ''|*[!0-9.]*|*.*.*) echo "--temp must be numeric" >&2; usage ;; esac; shift 2 ;;
+      --timeout) timeout="${2:?}"; case "$timeout" in ''|*[!0-9]*) echo "--timeout must be an integer" >&2; usage ;; esac; shift 2 ;;
       --contract) contract=1; shift ;;
       *) usage ;;
     esac

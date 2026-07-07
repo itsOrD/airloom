@@ -14,6 +14,7 @@ say()  { printf '\033[1;36m[airloom]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[airloom]\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31m[airloom]\033[0m %s\n' "$*" >&2; exit 1; }
 
+command -v jq >/dev/null 2>&1 || die "jq not found — everything in airloom speaks JSON through it. Install: brew install jq"
 command -v ollama >/dev/null 2>&1 || die "ollama not found. Install it first:
   - Download the macOS app from https://ollama.com/download (no account needed), or
   - brew install ollama
@@ -35,7 +36,11 @@ if [ "${1:-}" = "env" ]; then
 fi
 
 WITH_HEAVY=0
-[ "${1:-}" = "--with-heavy" ] && WITH_HEAVY=1
+case "${1:-}" in
+  '') ;;
+  --with-heavy) WITH_HEAVY=1 ;;
+  *) die "unknown argument: $1 (usage: install.sh [--with-heavy | env])" ;;
+esac
 
 # ---- load roster -----------------------------------------------------------
 # shellcheck source=models.conf

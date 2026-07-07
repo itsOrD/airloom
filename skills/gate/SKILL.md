@@ -24,7 +24,9 @@ when you authored it. (Paths here are relative to the airloom checkout —
    this): parses, legal status, DONE has an artifact. Malformed = bounce, zero
    judgment tokens spent.
 2. **Deterministic gates** — `gates/gate.sh <kind> <target>` with kinds
-   `csharp` (dotnet build/test) · `docker` (hadolint + build) · `k8s`
+   `csharp` (dotnet build; tests only with `AIRLOOM_GATE_TEST=1` — if a brief's
+   criteria name tests, set it or the criterion silently goes ungated) ·
+   `docker` (hadolint + build) · `k8s`
    (kubeconform → cluster dry-run → syntax parse) · `json` (well-formedness +
    required paths) · `auto` (route by filename). Each returns
    `{gate, status: PASS|FAIL|SKIP, detail}`. No gates in this repo for your

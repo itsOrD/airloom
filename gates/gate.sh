@@ -24,7 +24,7 @@ if [ "$kind" = "auto" ]; then
     *.yaml|*.yml) kind=k8s ;;
     *.json) kind=json ;;
     *) if [ -d "$target" ]; then kind=csharp; else
-         jq -n --arg t "$target" '{gate:"auto",status:"SKIP",detail:("no gate mapped for: "+$t)}'; exit 0
+         printf '{"gate":"auto","status":"SKIP","detail":"no gate mapped for: %s"}\n' "$(printf '%s' "$target" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"; exit 0
        fi ;;
   esac
 fi

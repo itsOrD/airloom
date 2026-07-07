@@ -46,6 +46,7 @@ docs/teach/   interactive field guide (RAM/KV simulator, quantization, thermals,
 ## Quickstart
 
 ```sh
+brew install jq                               # everything here speaks JSON through jq
 ollama/install.sh && ollama/install.sh env    # local roster + server tuning (Ollama ≥ 0.31.1)
 eval/run-eval.sh                              # baseline scorecard for YOUR stack
 open docs/teach/index.html                    # learn the physics interactively

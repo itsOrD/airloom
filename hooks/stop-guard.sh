@@ -25,8 +25,10 @@ last="$(jq -rs '
 # parse uncertainty, and the contract is fail OPEN.
 [ -n "$last" ] && [ "$last" != "null" ] || exit 0
 
-# Terminal-state markers (generous on purpose — this is a floor, not a style guide).
-if printf '%s' "$last" | grep -qEi '(DONE|COMPLETE|FINISHED|BLOCKED|FAILED|ABANDONED|IN FLIGHT|NO CHANGES? (WERE )?(MADE|NEEDED)|NOTHING TO DO|ANSWER[: ])'; then
+# Terminal-state markers: the contract's UPPERCASE tokens (policy/contract.md),
+# case-sensitive and word-bounded — otherwise "I have not done it yet" passes
+# and strict mode is vacuous in exactly the trailing-off cases it exists for.
+if printf '%s' "$last" | grep -qE '(^|[^A-Za-z])(DONE|COMPLETED?|FINISHED|BLOCKED|FAILED|ABANDONED|IN FLIGHT|ANSWER:)([^A-Za-z]|$)|[Nn]o (changes? (were )?(made|needed)|work was needed)|[Nn]othing to do'; then
   exit 0
 fi
 

@@ -93,7 +93,9 @@ for f in "$HERE"/tasks/*.md; do
     k8s)    g="$("$GATES/k8s.sh" "$RES/$name.artifact" 2>&1)" ;;
     json)   g="$("$GATES/json.sh" "$RES/$name.artifact" ${gate_args:+"$gate_args"} 2>&1)" ;;
     grep)
-      if head -1 "$RES/$name.artifact" | grep -qE "$gate_args"; then
+      if [ -z "$gate_args" ]; then
+        g='{"gate":"grep","status":"SKIP","detail":"gate_args missing — an empty pattern would match anything, which is not a gate"}'
+      elif head -1 "$RES/$name.artifact" | grep -qE "$gate_args"; then
         g='{"gate":"grep","status":"PASS","detail":"first line matches required pattern"}'
       else
         g="$(jq -n --arg d "first line does not match pattern: $gate_args" '{gate:"grep",status:"FAIL",detail:$d}')"
@@ -120,8 +122,9 @@ done
   echo "**Gated:** $pass PASS · $fail FAIL · $skip SKIP (skips = missing tools, NOT successes)"
   echo "**Ungated (orchestrator judgment needed):** $nogate · **Transport errors:** $terr · **Total tasks:** $total"
   echo
-  echo "Reading this: bounce-rate >50% on a task class means that class is above this"
-  echo "tier's ceiling — reroute it (policy/orchestrator.md routing table), don't retry harder."
+  echo "Reading this: each task ran ONCE — this measures first-attempt gate pass-rate."
+  echo "A class that fails here repeatedly (and keeps bouncing in real journaled use) is"
+  echo "above this tier's ceiling — reroute it (policy/orchestrator.md), don't retry harder."
 } >> "$SCORE"
 
 echo

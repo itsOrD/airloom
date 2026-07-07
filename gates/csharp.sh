@@ -4,7 +4,13 @@
 set -uo pipefail
 target="${1:?usage: csharp.sh <dir|.csproj|.sln>}"
 
-emit() { jq -n --arg s "$1" --arg d "$2" '{gate:"csharp",status:$s,detail:$d}'; }
+json_str() {  # stdin → JSON string literal; must not itself depend on jq
+  if command -v jq >/dev/null 2>&1; then jq -Rs .
+  elif command -v python3 >/dev/null 2>&1; then python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))'
+  else printf '"%s"' "$(sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr '\n\t' '  ')"
+  fi
+}
+emit() { printf '{"gate":"csharp","status":"%s","detail":%s}\n' "$1" "$(printf '%s' "$2" | json_str)"; }
 
 command -v dotnet >/dev/null 2>&1 || { emit SKIP "dotnet CLI not installed — C# work was NOT verified; judge it manually or install the SDK"; exit 0; }
 [ -e "$target" ] || { emit FAIL "target does not exist: $target"; exit 1; }

@@ -11,6 +11,6 @@ to loud SKIPs, never silent passes.
 | **Claude Code** (plugin) | Installed with the airloom plugin as `/airloom:gate`; the PostToolUse gate-on-write hook comes along and auto-validates JSON/YAML edits. |
 | **Claude Code** (personal skill) | Copy `skills/gate/` to `~/.claude/skills/gate/`; clone the repo somewhere for `gates/`. |
 | **VS Code — GitHub Copilot** | Paste the body into the orchestrator chat mode; the mode runs `gates/gate.sh` in the integrated terminal. |
-| **Cline / Roo Code / Kilo Code** | Add to orchestrator-mode instructions; these hosts can execute the gate scripts through their command tool. |
+| **Cline / Kilo Code / ZooCode** | Add to orchestrator-mode instructions; these hosts can execute the gate scripts through their command tool. |
 | **opencode** | Include in `AGENTS.md`; gates run through its shell capability. |
 | **Prompt-only floor** | No shell = no deterministic gates. The skill's steps 3-4 (judgment against the brief + independent review) still apply; carry "not machine-verified" forward honestly. |

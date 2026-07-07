@@ -4,10 +4,13 @@ Each sentence is meeting-ready as-is; the paragraph under it is what you say
 when someone pushes back. All numbers verified July 2026 (`docs/model-roster.md`
 carries the citations).
 
-1. **"We quantize weights to Q4_K_M — the accuracy-per-gigabyte knee — and the KV cache to q8_0, which is effectively lossless."**
+1. **"We quantize weights to Q4_K_M — the accuracy-per-gigabyte knee — and the KV cache to q8_0 where the engine supports it, which is effectively lossless."**
    Q4_K_M is ~4.7 effective bits: k-quants keep the important weights at higher
    precision and squeeze the rest, so you pay ~¼ of FP16's RAM for a small,
    usually invisible quality cost. Below 4 bits, code quality degrades visibly.
+   The "where supported" clause is load-bearing: the runtime allowlists KV
+   quantization per architecture, and our C#-specialist workers may silently
+   run f16 cache — we budget their RAM as if they do.
 
 2. **"On 24 GB of unified memory the constraint is RAM, not compute — so a 30B MoE doesn't help: it activates ~3B per token but all 30B sit in memory."**
    MoE thins the *compute* per token (speed of a small model), not the
@@ -25,8 +28,9 @@ carries the citations).
 
 5. **"Decode is bandwidth-bound: 153 GB/s over ~5 GB of weights is a ~30 tok/s ceiling for our 7B — and that class barely thermal-throttles at all."**
    The throttle horror stories (20-41% loss) belong to 20 GB-class models on
-   marathons; measured sustained-GPU loss on the M5 Air is ~23% under synthetic
-   stress. Small models don't saturate the envelope. We size tasks as bursts
+   marathons; the chassis-level worst case is ~23% sustained-GPU loss under
+   synthetic stress, and LLM-scale reports show little measurable throttle for
+   the 7-8B class — they don't saturate the envelope. We size tasks as bursts
    anyway — short leaf tasks are better briefs.
 
 6. **"Local models are cheap labor, not cheap judgment: the strong model is the gate, and nothing merges on a worker's claim — only on compiler, test, and schema evidence."**
@@ -43,10 +47,11 @@ carries the citations).
    The ladder (fast → coder → heavy → orchestrator → abandon-and-reroute) is
    hard-coded. Doom-loops are a design smell, not a model smell.
 
-9. **"We benchmark on our own ten tasks with real gates — bounce-rate per task class sets the routing table, not leaderboard numbers."**
+9. **"We benchmark on our own ten tasks with real gates — first-attempt pass-rates plus journaled bounce-rates set the routing table, not leaderboard numbers."**
    Public benchmarks barely test C# (Aider's polyglot doesn't include it at
-   all). Our eval compiles, validates, and schema-checks against our stack;
-   a >50% bounce-rate reroutes that task class permanently.
+   all). The eval measures first-attempt gate pass-rate per task class; live
+   bounce-rates accrue in the work journal. A class that keeps failing both
+   gets rerouted permanently.
 
 10. **"A skipped check reports SKIP, never PASS — the scorecard distinguishes verified from not-looked-at, and so do we."**
     Honest coverage accounting is the cheapest rigor there is: the expensive

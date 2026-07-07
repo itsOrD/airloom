@@ -48,14 +48,18 @@ Every delegation in airloom is two JSON documents: a **brief** going down, a **r
 }
 ```
 
-**Mechanical validation before the orchestrator reads it** (zero orchestrator tokens on malformed work):
+**Validation happens in two layers.**
 
-- Parses as JSON → else automatic bounce with the parse error.
-- `status` present and legal → else treated as `FAILED`.
-- `status: DONE` with empty `output` → automatic bounce.
-- Nontrivial task with empty `assumptions` AND empty `not_verified` → bounce ("you didn't have no assumptions; you failed to notice them").
+*Mechanical (the bridge, for local workers — zero orchestrator tokens spent):*
 
-`bridge/ollama-task.sh` performs this validation for local workers and wraps the model's raw output when the model can't produce clean JSON (it records `contract_conformance: wrapped` so you can track which models need schema retraining out of the roster).
+- Parses as JSON → else the raw text is preserved and the envelope records `conformance: "wrapped"`.
+- `status` present and legal, and `DONE` carries a non-empty `output` → else `conformance: "violated"`.
+
+*Judgment (the orchestrator, on reading the envelope):*
+
+- `conformance: "violated"` → treat as `FAILED`; bounce with the specific violation.
+- `conformance: "wrapped"` → the worker didn't self-report; judge the raw artifact directly, and track which models keep needing wrapping — they're candidates for rostering out.
+- Nontrivial task with empty `assumptions` AND empty `not_verified` → bounce ("you didn't have no assumptions; you failed to notice them"). This is a judgment call — mechanical checks can't know which tasks are nontrivial.
 
 ## The verdict (orchestrator, after gating)
 

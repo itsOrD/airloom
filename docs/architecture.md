@@ -19,7 +19,7 @@ gates are local processes; there is no multi-machine anything.
 │   ┌──────────────┴──┐   localhost:11434   ┌───────────────────────────┐  │
 │   │ bridge/         │ ◄──────────────────► │ Ollama server             │  │
 │   │ ollama-task.sh  │   /api/chat          │  ONE base model resident  │  │
-│   │ (preflight, RAM │                      │  2-3 parallel slots       │  │
+│   │ (preflight, RAM │                      │  2 parallel slots (conf)  │  │
 │   │  guard, envelope│                      │  airloom-fast/-coder/     │  │
 │   │  validation)    │                      │  -reviewer/-heavy roles   │  │
 │   └───────┬─────────┘                      └───────────────────────────┘  │
@@ -57,7 +57,7 @@ delegate, verify, report honestly, never trail off. Here that behavior is
   orchestrator: `conduct` (the loop), `brief`, `gate`, `mentor`. Vendor-neutral
   bodies, per-host `INSTALL.md`.
 - **`bridge/ollama-task.sh`** — the ONLY path to local workers. Owns preflight
-  (memory pressure ≥ floor, server up), dispatch, metrics, and mechanical
+  (pressure normal, free % ≥ floor, server up), dispatch, metrics, and mechanical
   contract validation, so malformed work dies before it costs orchestrator
   tokens.
 - **`gates/`** — evidence. One JSON verdict per run; SKIP is loud; FAIL detail
@@ -68,7 +68,9 @@ delegate, verify, report honestly, never trail off. Here that behavior is
   (personal profile): worker/skeptic/local-runner subagents; guard,
   gate-on-write, and strict-stop hooks.
 - **`eval/`** — 10 stack-representative tasks + scorecard; run it whenever the
-  roster changes. Bounce-rate per task class drives the routing table.
+  roster changes — it measures first-attempt gate pass-rate per task class;
+  live bounce-rates accrue in the work journal. Together they drive the
+  routing table.
 
 ## The two profiles (same system, different orchestrator seat)
 

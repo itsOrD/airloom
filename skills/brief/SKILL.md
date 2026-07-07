@@ -17,7 +17,7 @@ metadata:
 A worker's output quality is mostly determined before it starts: by the brief.
 Format lives in `policy/contract.md`; this skill is how to fill it well.
 
-## The five fields, and the test each must pass
+## The six fields, and the test each must pass
 
 **objective** — one sentence: what exists after this task that didn't before.
 Test: contains no "and then". If it does, split the task.
@@ -36,9 +36,11 @@ the command or observation that decides it. "dotnet build exits 0" ✓ ·
 checkable criteria, the task is not delegatable — do it yourself.** That rule
 is the single biggest quality lever in this system.
 
-**constraints** — the blast radius: what must NOT change, no new dependencies,
-output format (diff vs file vs JSON vs prose). Small models expand scope unless
-fenced.
+**constraints** — the blast radius: what must NOT change, no new dependencies.
+Small models expand scope unless fenced.
+
+**output_format** — its own field, not a constraint: `diff | file | json |
+prose-explanation`. Test: the gate you plan to run can consume it.
 
 **escalation** — always the same sentence, always present: *"If anything is
 ambiguous, contradictory, or requires information not in this brief: return

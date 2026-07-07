@@ -28,6 +28,7 @@ case "$fp" in
     fi ;;
   *.cs)
     [ "${AIRLOOM_GATE_ON_WRITE:-0}" = "1" ] || exit 0
+    case "$fp" in /*) ;; *) exit 0 ;; esac   # relative path would loop dirname at "." forever
     dir="$(dirname "$fp")"
     while [ "$dir" != "/" ]; do
       if ls "$dir"/*.csproj >/dev/null 2>&1; then

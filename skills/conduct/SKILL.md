@@ -40,8 +40,8 @@ every ambiguity now; workers execute resolved requirements only.
 mechanical/high-volume → local fast tier · spec'd implementation → local coder ·
 explain/review drafts → local reviewer · twice-bounced or multi-file → heavy tier
 or hosted cheap worker · architecture, security, ambiguity, final synthesis → you.
-Independent small tasks may run 2-3 wide against the local server; anything
-sharing an invariant runs sequentially.
+Independent small tasks may run as wide as the local server's slot count
+(`ollama/serve.env` ships 2); anything sharing an invariant runs sequentially.
 
 **3. Brief** per the `brief` skill (or `policy/contract.md` directly): curated
 context excerpts, checkable criteria, constraints, the BLOCKED escape hatch.
@@ -79,11 +79,12 @@ Never trail off.
 - Preflight before local dispatch (`bridge/ollama-task.sh preflight`); on refusal
   route hosted or wait — never override casually. Memory pressure during a video
   call is the one unforgivable failure.
-- Burst-sized tasks (minutes of generation), never marathons. The 7-8B worker
-  tiers barely thermal-throttle at all; the measured sustained-GPU loss on this
-  chassis is ~23%, and the 20-41% marathon horror stories belong to 20GB-class
-  models this roster deliberately excludes. Bursts also keep the machine cool
-  for the human's calls — and short leaf tasks are better briefs anyway.
+- Burst-sized tasks (minutes of generation), never marathons. LLM-scale reports
+  show little measurable throttle for the 7-8B worker tiers; the chassis-level
+  worst case is ~23% sustained-GPU loss under synthetic stress, and the 20-41%
+  marathon horror stories belong to 20GB-class models this roster deliberately
+  excludes. Bursts also keep the machine cool for the human's calls — and short
+  leaf tasks are better briefs anyway.
 - One large local model resident at a time; tier switches cost seconds, swap
   storms cost the afternoon.
 
