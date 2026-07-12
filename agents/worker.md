@@ -1,6 +1,6 @@
 ---
 name: airloom-worker
-description: Implementation worker for ONE leaf task defined by an airloom brief (policy/contract.md). Use when the orchestrator routes a delegatable task to a hosted cheap tier instead of a local model — tight spec, checkable acceptance criteria, no ambiguity left. Pass the complete brief in the dispatch message.
+description: Implementation worker for ONE leaf task defined by an airloom brief (policy/contract.md). Use when the orchestrator routes a delegatable task to a hosted cheap tier instead of a local model — tight spec, checkable acceptance criteria, no ambiguity left. Pass the complete brief in the dispatch message, and dispatch it isolated (Claude Code: `isolation: 'worktree'`) — the brief's blast radius is intent; the worktree is what enforces it.
 model: sonnet
 ---
 

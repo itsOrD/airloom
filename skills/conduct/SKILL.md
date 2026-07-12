@@ -55,7 +55,10 @@ context excerpts, checkable criteria, constraints, the BLOCKED escape hatch.
   relays the envelope back untouched. (You write the file so the weak runner
   never has to construct multi-line text in a shell.)
 - Hosted cheap worker: your host's subagent/task mechanism (Claude Code:
-  `airloom-worker`), brief in the message.
+  `airloom-worker`), brief in the message — dispatched under the host's physical
+  isolation where it has one (Claude Code: `isolation: 'worktree'`), so edits
+  land in a disposable copy and come back as a diff. The brief's blast radius
+  is intent; isolation is what enforces it.
 - No delegation capability at all? Prompt-only floor: play the worker yourself
   in a separate, disciplined pass — write the brief anyway, answer only from the
   brief, then gate as if a stranger wrote it.
