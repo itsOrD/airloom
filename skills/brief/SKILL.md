@@ -1,12 +1,14 @@
 ---
 name: brief
 description: >
-  Write a contract brief for delegating one leaf task to a cheaper worker (local
-  model or hosted cheap tier): one objective, curated context on a strict diet,
-  checkable acceptance criteria, constraints, and the BLOCKED escape hatch. Use
-  before ANY delegation — "write a brief for this", "prep this for the worker" —
-  or whenever delegated work keeps coming back wrong, which is usually a brief
-  defect, not a worker defect.
+  Write an airloom contract brief for delegating one leaf task to a cheaper
+  worker (local Ollama model or hosted cheap tier): one objective, curated
+  context on a strict diet, checkable acceptance criteria, constraints, and the
+  BLOCKED escape hatch. Use when running the airloom loop (the `conduct` skill)
+  and about to hand work down — "write a brief for this worker", "prep this for
+  the local model" — or when airloom-delegated work keeps coming back wrong,
+  which is usually a brief defect. Not for ordinary chat or non-airloom subagent
+  use.
 license: MIT
 metadata:
   invocation: model-invoked when delegating; user-invoked to draft or repair a brief

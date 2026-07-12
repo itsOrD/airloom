@@ -20,6 +20,9 @@
 #   "metrics":     { "wall_s": n, "tok_s": n, "eval_count": n, "prompt_tokens": n }
 # }
 # Exit codes: 0 transport ok · 2 preflight refused · 3 transport error · 64 usage
+#             (health exits 1 when the server is unreachable)
+# Brief and worker output of any size are safe — large text is staged in temp
+# files, never passed as shell arguments (no ARG_MAX ceiling).
 #
 # Design notes (policy/rigor.md):
 #   §1  the envelope reports what HAPPENED, never what the worker claims
@@ -30,10 +33,10 @@ set -uo pipefail
 HOST="${AIRLOOM_OLLAMA_HOST:-http://localhost:11434}"
 MIN_FREE_PCT="${AIRLOOM_MIN_FREE_PCT:-30}"
 
-usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 64; }
+# Help goes to stderr (stdout is reserved for the JSON envelope) and shows the
+# full synopsis + envelope + exit-code contract, not a truncated head.
+usage() { sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 64; }
 command -v jq >/dev/null 2>&1 || { echo "ollama-task.sh requires jq (brew install jq)" >&2; exit 64; }
-
-json_escape() { jq -Rs .; }   # stdin -> JSON string
 
 # macOS memory state, verified against XNU source (kern_memorystatus_notify.c):
 # kern.memorystatus_vm_pressure_level returns dispatch-style 1=normal / 2=warn /
@@ -56,17 +59,22 @@ free_pct() {
 
 ollama_up() { curl -fsS --max-time 5 "$HOST/api/tags" >/dev/null 2>&1; }
 
-emit() {  # $1 task_id $2 role $3 model $4 transport $5 conformance $6 contract_json_or_null
-          # $7 raw_output $8 error $9 wall_s $10 tok_s $11 eval_count $12 prompt_tokens
+# emit reads its two potentially-large fields (contract, raw_output) from FILES
+# via --slurpfile / --rawfile so worker output of any size can never blow
+# ARG_MAX and swallow the envelope. Callers pass file paths; $CJ_NULL and
+# $RAW_EMPTY are pre-made stand-ins for "no contract" / "no raw output".
+emit() {  # $1 task_id $2 role $3 model $4 transport $5 conformance
+          # $6 contract_file (JSON obj, or a file containing `null`)
+          # $7 raw_file (text) $8 error $9 wall_s $10 tok_s $11 eval_count $12 prompt_tokens
   jq -n \
     --arg task_id "$1" --arg role "$2" --arg model "$3" \
     --arg transport "$4" --arg conformance "$5" \
-    --argjson contract "$6" \
-    --arg raw "$7" --arg error "$8" \
+    --slurpfile _c "$6" \
+    --rawfile raw "$7" --arg error "$8" \
     --argjson wall "${9:-0}" --argjson toks "${10:-0}" \
     --argjson evc "${11:-0}" --argjson ptk "${12:-0}" \
     '{task_id:$task_id, role:$role, model:$model, transport:$transport,
-      conformance:$conformance, contract:$contract, raw_output:$raw, error:$error,
+      conformance:$conformance, contract:($_c[0] // null), raw_output:$raw, error:$error,
       metrics:{wall_s:$wall, tok_s:$toks, eval_count:$evc, prompt_tokens:$ptk}}'
 }
 
@@ -104,7 +112,7 @@ run)
       --brief) brief_src="${2:?}"; shift 2 ;;
       --task-id) task_id="${2:?}"; shift 2 ;;
       --ctx) ctx="${2:?}"; case "$ctx" in ''|*[!0-9]*) echo "--ctx must be an integer" >&2; usage ;; esac; shift 2 ;;
-      --temp) temp="${2:?}"; case "$temp" in ''|*[!0-9.]*|*.*.*) echo "--temp must be numeric" >&2; usage ;; esac; shift 2 ;;
+      --temp) temp="${2:?}"; case "$temp" in ''|.|*[!0-9.]*|*.*.*) echo "--temp must be numeric (e.g. 0.2)" >&2; usage ;; esac; shift 2 ;;
       --timeout) timeout="${2:?}"; case "$timeout" in ''|*[!0-9]*) echo "--timeout must be an integer" >&2; usage ;; esac; shift 2 ;;
       --contract) contract=1; shift ;;
       *) usage ;;
@@ -113,24 +121,37 @@ run)
   [ -n "$role" ] && [ -n "$brief_src" ] || usage
   model="airloom-$role"
 
-  if [ "$brief_src" = "-" ]; then brief="$(cat)"; else
-    [ -f "$brief_src" ] || { emit "$task_id" "$role" "$model" error n/a null "" "brief file not found: $brief_src" 0 0 0 0; exit 3; }
-    brief="$(cat "$brief_src")"
+  # Scratch dir: staging for large text (ARG_MAX-proof) + emit's file inputs.
+  SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/airloom-task.XXXXXX")" || { echo "cannot create temp dir" >&2; exit 3; }
+  trap 'rm -rf "$SCRATCH"' EXIT
+  CJ_NULL="$SCRATCH/null"; printf 'null' > "$CJ_NULL"       # "no contract" for emit
+  RAW_EMPTY="$SCRATCH/empty"; : > "$RAW_EMPTY"              # "no raw output" for emit
+  brief_f="$SCRATCH/brief"; content_f="$SCRATCH/content"; contract_f="$SCRATCH/contract"
+
+  if [ "$brief_src" = "-" ]; then
+    [ -t 0 ] && echo "reading brief from terminal stdin — end with Ctrl-D" >&2
+    cat > "$brief_f"
+  else
+    [ -f "$brief_src" ] || { emit "$task_id" "$role" "$model" error n/a "$CJ_NULL" "$RAW_EMPTY" "brief file not found: $brief_src" 0 0 0 0; exit 3; }
+    cat "$brief_src" > "$brief_f"
   fi
 
-  # Contract mode: append the return-format demand to the brief (roles keep
-  # their baked SYSTEM prompt; the contract is per-dispatch, not per-role).
-  if [ "$contract" = "1" ]; then
-    brief="$brief
+  # An empty/whitespace-only brief would load a multi-GB model to produce junk —
+  # the one thing this fanless machine can't afford. Refuse before dispatch.
+  case "$(tr -d '[:space:]' < "$brief_f")" in
+    '') emit "$task_id" "$role" "$model" error n/a "$CJ_NULL" "$RAW_EMPTY" "brief is empty or whitespace-only: $brief_src" 0 0 0 0; exit 3 ;;
+  esac
 
-Return ONLY a JSON object, no code fences, with exactly these fields:
-{\"task_id\":\"$task_id\",\"status\":\"DONE|BLOCKED|FAILED\",\"output\":\"the artifact\",\"self_check\":\"what you did to check\",\"assumptions\":[],\"not_verified\":[],\"not_done\":[],\"blocked_reason\":\"required unless DONE\"}"
+  # Contract mode: append the return-format demand (roles keep their baked
+  # SYSTEM prompt; the contract is per-dispatch, not per-role).
+  if [ "$contract" = "1" ]; then
+    printf '\n\nReturn ONLY a JSON object, no code fences, with exactly these fields:\n{"task_id":"%s","status":"DONE|BLOCKED|FAILED","output":"the artifact","self_check":"what you did to check","assumptions":[],"not_verified":[],"not_done":[],"blocked_reason":"required unless DONE"}\n' "$task_id" >> "$brief_f"
   fi
 
   # Pre-flight (policy/orchestrator.md hardware standing orders).
   if [ "${AIRLOOM_SKIP_PREFLIGHT:-0}" != "1" ]; then
     pf="$("$0" preflight)" || {
-      emit "$task_id" "$role" "$model" preflight_refused n/a null "" \
+      emit "$task_id" "$role" "$model" preflight_refused n/a "$CJ_NULL" "$RAW_EMPTY" \
         "$(printf '%s' "$pf" | jq -r '.reason // "preflight failed"')" 0 0 0 0
       exit 2
     }
@@ -140,47 +161,51 @@ Return ONLY a JSON object, no code fences, with exactly these fields:
   [ -n "$ctx" ]  && opts="$(jq -n --argjson o "$opts" --argjson v "$ctx"  '$o + {num_ctx:$v}')"
   [ -n "$temp" ] && opts="$(jq -n --argjson o "$opts" --argjson v "$temp" '$o + {temperature:$v}')"
 
-  payload="$(jq -n --arg m "$model" --arg b "$brief" --argjson o "$opts" \
-    '{model:$m, stream:false, options:$o, messages:[{role:"user",content:$b}]}')"
+  # --rawfile keeps the (possibly huge) brief off the argv list.
+  payload="$SCRATCH/payload"
+  jq -n --arg m "$model" --rawfile b "$brief_f" --argjson o "$opts" \
+    '{model:$m, stream:false, options:$o, messages:[{role:"user",content:$b}]}' > "$payload"
 
   t0=$(date +%s)
-  resp="$(curl -fsS --max-time "$timeout" -X POST "$HOST/api/chat" -d "$payload" 2>&1)"
+  resp="$(curl -fsS --max-time "$timeout" -X POST "$HOST/api/chat" --data-binary @"$payload" 2>&1)"
   rc=$?
   t1=$(date +%s); wall=$((t1 - t0))
 
   if [ $rc -ne 0 ]; then
-    emit "$task_id" "$role" "$model" error n/a null "" \
+    emit "$task_id" "$role" "$model" error n/a "$CJ_NULL" "$RAW_EMPTY" \
       "curl failed (rc=$rc, ${wall}s — timeout, model missing, or server down): $(printf '%s' "$resp" | head -c 300)" \
       "$wall" 0 0 0
     exit 3
   fi
 
-  content="$(printf '%s' "$resp" | jq -r '.message.content // empty')"
+  printf '%s' "$resp" | jq -r '.message.content // empty' > "$content_f"
   evc="$(printf '%s' "$resp" | jq -r '.eval_count // 0')"
   ptk="$(printf '%s' "$resp" | jq -r '.prompt_eval_count // 0')"
   toks="$(printf '%s' "$resp" | jq -r 'if (.eval_duration // 0) > 0 then ((.eval_count / (.eval_duration/1e9))*10 | floor)/10 else 0 end')"
 
-  conformance="n/a"; contract_json="null"
+  conformance="n/a"; contract_out="$CJ_NULL"
   if [ "$contract" = "1" ]; then
-    # Strip code fences if the model ignored "no fences", then try to parse.
-    stripped="$(printf '%s' "$content" | sed -e 's/^```[a-zA-Z]*$//' -e 's/^```$//')"
-    if parsed="$(printf '%s' "$stripped" | jq -e 'select(type=="object")' 2>/dev/null)"; then
-      status="$(printf '%s' "$parsed" | jq -r '.status // empty')"
-      out_len="$(printf '%s' "$parsed" | jq -r '.output // "" | length')"
+    # Strip code fences, then require EXACTLY ONE JSON object. A model that
+    # repeats its contract (a classic small-model loop) emits a multi-object
+    # stream → not clean → conformance=wrapped, raw preserved (never crashes emit).
+    parsed_f="$SCRATCH/parsed"
+    if sed -e 's/^```[a-zA-Z]*$//' -e 's/^```$//' "$content_f" \
+       | jq -ce -s 'if length==1 and (.[0]|type=="object") then .[0] else empty end' > "$parsed_f" 2>/dev/null \
+       && [ -s "$parsed_f" ]; then
+      status="$(jq -r '.status // empty' "$parsed_f")"
+      out_len="$(jq -r '.output // "" | length' "$parsed_f")"
       case "$status" in
-        DONE)
-          if [ "$out_len" = "0" ]; then conformance="violated"   # DONE with no artifact = auto-bounce
-          else conformance="contract"; fi ;;
+        DONE)   [ "$out_len" = "0" ] && conformance="violated" || conformance="contract" ;;  # DONE needs an artifact
         BLOCKED|FAILED) conformance="contract" ;;
         *) conformance="violated" ;;                              # missing/illegal status
       esac
-      contract_json="$parsed"
+      contract_out="$parsed_f"
     else
-      conformance="wrapped"   # model couldn't produce JSON; raw preserved below
+      conformance="wrapped"   # not clean single-object JSON; raw preserved below
     fi
   fi
 
-  emit "$task_id" "$role" "$model" ok "$conformance" "$contract_json" "$content" "" \
+  emit "$task_id" "$role" "$model" ok "$conformance" "$contract_out" "$content_f" "" \
     "$wall" "$toks" "$evc" "$ptk" ;;
 
 *) usage ;;

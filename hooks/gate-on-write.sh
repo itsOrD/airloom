@@ -7,7 +7,7 @@
 #                     on a fanless Air is self-sabotage; enable it deliberately)
 # Exit 2 = the edit stays, but the gate's words go straight back to the model.
 set -uo pipefail
-command -v jq >/dev/null 2>&1 || exit 0   # fail open
+command -v jq >/dev/null 2>&1 || { echo "airloom gate-on-write: jq missing — write-gate DISABLED" >&2; exit 0; }   # fail open, but audibly
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 GATES="$HERE/../gates"
@@ -22,8 +22,13 @@ case "$fp" in
   *.json)
     out="$("$GATES/json.sh" "$fp" 2>/dev/null)" || fail_with json "$(printf '%s' "$out" | jq -r '.detail' 2>/dev/null || echo 'invalid JSON')" ;;
   *.yaml|*.yml)
+    # ruby ships on macOS, but recent dev setups may have python-only; mirror
+    # k8s.sh's fallback chain so python-only machines still get YAML feedback.
     if command -v ruby >/dev/null 2>&1; then
       err="$(ruby -ryaml -e 'YAML.load_stream(File.read(ARGV[0]))' "$fp" 2>&1)" \
+        || fail_with yaml "$(printf '%s' "$err" | head -3)"
+    elif python3 -c 'import yaml' 2>/dev/null; then
+      err="$(python3 -c 'import sys,yaml; list(yaml.safe_load_all(open(sys.argv[1])))' "$fp" 2>&1)" \
         || fail_with yaml "$(printf '%s' "$err" | head -3)"
     fi ;;
   *.cs)

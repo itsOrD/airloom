@@ -126,7 +126,6 @@ header.hero .thesis{font-size:1.16rem;max-width:60ch;color:var(--ink2)}
 .membar .seg.overhead{background:var(--c-weights);opacity:.55}
 .membar .seg.kv{background:var(--c-kv)}
 .membar .seg.free{background:transparent}
-.membar .seg.over{background:repeating-linear-gradient(45deg,var(--crit),var(--crit) 6px,transparent 6px,transparent 10px)}
 .scale{display:flex;justify-content:space-between;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.72rem;color:var(--muted)}
 .legend{display:flex;flex-wrap:wrap;gap:10px 18px;margin:10px 0 2px;font-size:.84rem}
 .legend .key{display:inline-flex;align-items:center;gap:6px;color:var(--ink2)}
@@ -288,7 +287,7 @@ footer .wrap{border-top:1px solid var(--line);padding-top:20px}
     <div class="controls">
       <div class="ctl"><label for="q-model">Model</label><select id="q-model"></select></div>
       <div class="ctl" style="grid-column:span 2"><label for="q-bits">Bits per weight <span class="val" id="v-bits"></span></label>
-        <input type="range" id="q-bits" min="0" max="6" step="1" value="2"></div>
+        <input type="range" id="q-bits" min="0" max="6" step="1" value="3"></div>
     </div>
     <div class="qgrid">
       <div><div class="qbar" id="qbar" style="width:40%"></div></div>
@@ -306,7 +305,10 @@ footer .wrap{border-top:1px solid var(--line);padding-top:20px}
     <p class="note">Hover each part. When a colleague asks "what quant?", the answer
     "Q4_K_M — four-and-a-half-bit k-quants, the accuracy/size knee" is the whole story in one line.
     Below Q4: quality degrades visibly for code. Q8_0: use it when you have the RAM to spare.
-    Same idea applies to the KV cache (section 03) — cache entries are numbers too and compress the same way.</p>
+    Same idea applies to the KV cache (section 03) — cache entries are numbers too and compress the same way.
+    (Sizes here are anchored to each model's <em>verified Q4_K_M download</em> and scaled by bits for
+    other quants — so the Q4_K_M point matches the roster exactly; the others are close approximations,
+    since embeddings don't shrink linearly.)</p>
   </div>
 </div></section>
 
@@ -497,18 +499,27 @@ footer .wrap{border-top:1px solid var(--line);padding-top:20px}
 // grow KV on only a few layers; the rest hold constant-size state, counted in
 // fixedMB per slot). Constants verified against HF config.json + ollama.com
 // download sizes, July 2026. est:true = not config-verified.
+// faKV:false = the model's architecture is (as of mid-2026) NOT on Ollama's
+// flash-attention allowlist, so an OLLAMA_KV_CACHE_TYPE=q8_0 request silently
+// falls back to f16 — budget its KV at full size.
 const MODELS = [
-  {id:"q352",  name:"qwen3.5:2b",        params:2.1,  wq4:2.7,  kvKiB:12,  fixedMB:20,  note:"hybrid: 6 of 24 layers grow KV", est:false},
-  {id:"q354",  name:"qwen3.5:4b",        params:4.1,  wq4:3.4,  kvKiB:32,  fixedMB:25,  note:"hybrid: 8 of 32 layers grow KV", est:false},
-  {id:"q25c7", name:"qwen2.5-coder:7b",  params:7.6,  wq4:4.7,  kvKiB:56,  fixedMB:0,   note:"full attention: 28 layers × 4 KV heads", est:false},
-  {id:"q359",  name:"qwen3.5:9b",        params:9.2,  wq4:6.6,  kvKiB:32,  fixedMB:25,  note:"hybrid: 8 of 32 layers grow KV", est:false},
-  {id:"g412",  name:"gemma4:12b",        params:12.0, wq4:7.6,  kvKiB:64,  fixedMB:335, note:"8 global layers grow; 40 sliding-window layers ≈ fixed", est:false},
-  {id:"q25c14",name:"qwen2.5-coder:14b", params:14.8, wq4:9.0,  kvKiB:192, fixedMB:0,   note:"full attention: 48 layers × 8 KV heads — the KV hog", est:false},
-  {id:"q3c30", name:"qwen3-coder:30b-a3b (MoE)", params:30.5, wq4:19.0, kvKiB:96, fixedMB:0, note:"MoE: ~3B active per token, all ~30B resident", est:true}
+  {id:"q352",  name:"qwen3.5:2b",        params:2.1,  wq4:2.7,  kvKiB:12,  fixedMB:20,  faKV:true,  note:"hybrid: 6 of 24 layers grow KV", est:false},
+  {id:"q354",  name:"qwen3.5:4b",        params:4.1,  wq4:3.4,  kvKiB:32,  fixedMB:25,  faKV:true,  note:"hybrid: 8 of 32 layers grow KV", est:false},
+  {id:"q25c7", name:"qwen2.5-coder:7b",  params:7.6,  wq4:4.7,  kvKiB:56,  fixedMB:0,   faKV:false, note:"full attention: 28 layers × 4 KV heads", est:false},
+  {id:"q359",  name:"qwen3.5:9b",        params:9.2,  wq4:6.6,  kvKiB:32,  fixedMB:25,  faKV:true,  note:"hybrid: 8 of 32 layers grow KV", est:false},
+  {id:"g412",  name:"gemma4:12b",        params:12.0, wq4:7.6,  kvKiB:64,  fixedMB:335, faKV:true,  note:"8 global layers grow; 40 sliding-window layers ≈ fixed", est:false},
+  {id:"q25c14",name:"qwen2.5-coder:14b", params:14.8, wq4:9.0,  kvKiB:192, fixedMB:0,   faKV:false, note:"full attention: 48 layers × 8 KV heads — the KV hog", est:false},
+  {id:"q3c30", name:"qwen3-coder:30b-a3b (MoE)", params:30.5, wq4:19.0, kvKiB:96, fixedMB:0, faKV:true, note:"MoE: ~3B active per token, all ~30B resident", est:true}
 ];
 const kvPerTok = m => m.kvKiB * 1024;                                      // fp16 bytes/token (growing layers)
 const kvFixedB = (m,slots,kvq) => (m.fixedMB||0) * 1e6 * slots * kvq;      // constant-state/window cache
-const weightsGB = (m,q) => q==="q4" ? m.wq4 : m.params * (q==="q8"?1.07:2.0); // q4 = verified download size
+// Weights anchored to the VERIFIED Q4_K_M download (wq4). Other quants scale
+// from that point by bits-per-weight (~4.7 for Q4_K_M) — one function used by
+// BOTH the simulator and the quantization explorer, so their numbers can't
+// disagree. Non-Q4 figures are approximate (embeddings scale sublinearly).
+const Q4_BPW = 4.7;
+const bpwGB = (m, bpw) => m.wq4 * bpw / Q4_BPW;
+const weightsGB = (m,q) => bpwGB(m, q==="q4" ? Q4_BPW : q==="q8" ? 8 : 16);
 const CTXS = [4096, 8192, 16384, 32768];
 const GB = 1073741824;
 const RESERVE = 7, OVERHEAD = 0.8, TOTAL = 24;
@@ -621,20 +632,30 @@ function renderSim(){
   else { v.innerHTML = '<span class="pill crit">over budget — swap-storm; everything freezes</span>'; }
 
   const fixedShown = s.m.fixedMB ? Math.round(s.m.fixedMB * s.slots * s.kvq) : 0;
+  // Honesty: q8_0 KV only takes effect on flash-attention-allowlisted archs.
+  const kvCaveat = (s.kvq===0.5 && !s.m.faKV)
+    ? " <span style='color:var(--warn)'>⚠ "+s.m.name.split(' ')[0]+" isn't on Ollama's flash-attn allowlist — q8_0 likely falls back to f16, so budget ~2× this</span>"
+    : "";
   $("kvformula").innerHTML =
     "<b>"+s.m.kvKiB+" KiB/token</b> <span style='color:var(--muted)'>("+s.m.note+")</span> × "
     + (s.ctx/1024)+"K ctx × "+s.slots+" slot(s)"
     + (s.kvq===0.5 ? " × ½ (q8_0)" : "")
     + (fixedShown ? " + ~"+fixedShown+"MB state ("+s.m.fixedMB+"MB × "+s.slots+(s.kvq===0.5?" × ½":"")+")" : "")
-    + " = <b>"+fmtGB(s.kv)+"</b>";
+    + " = <b>"+fmtGB(s.kv)+"</b>" + kvCaveat;
 
   const rows = segs.map(([cls,gb])=>{
     const name = SEGDEFS.find(d=>d[0]===cls)[1] || cls;
     return "<tr><td>"+(cls==="overhead"?"runtime overhead":name)+"</td><td class='num'>"+fmtGB(gb)+"</td></tr>";
   }).join("");
+  // When it fits, show free + the 24 GB total. When over budget, show the
+  // total NEEDED (which exceeds 24) and the overflow, so the rows actually add up.
+  const tail = s.free > 0
+    ? "<tr><td>free</td><td class='num'>"+fmtGB(s.free)+"</td></tr>"
+      + "<tr><td><b>total (machine)</b></td><td class='num'><b>24.0 GB</b></td></tr>"
+    : "<tr><td><b>total needed</b></td><td class='num'><b>"+fmtGB(s.used)+"</b></td></tr>"
+      + "<tr><td>over the machine's 24 GB by</td><td class='num'>"+fmtGB(s.used-TOTAL)+"</td></tr>";
   $("memtable").innerHTML = "<thead><tr><th>Component</th><th class='num'>GB</th></tr></thead><tbody>"
-    + rows + "<tr><td>free</td><td class='num'>"+fmtGB(Math.max(s.free,0))+"</td></tr>"
-    + "<tr><td><b>total machine</b></td><td class='num'><b>24 GB</b></td></tr></tbody>";
+    + rows + tail + "</tbody>";
 }
 ["m-model","m-quant","m-ctx","m-slots","m-kvq","m-apps"].forEach(id=>$(id).addEventListener("input", renderSim));
 renderSim();
@@ -652,10 +673,10 @@ const BITS = [
 function renderQuant(){
   const m = MODELS[+qSel2.value];
   const bi = BITS[+$("q-bits").value];
-  const gb = m.params * bi.b / 8;
+  const gb = bpwGB(m, bi.b);                 // anchored to the verified Q4 download
   $("v-bits").textContent = bi.label + " ("+bi.b+" bpw)";
-  $("q-size").textContent = m.name + " → " + fmtGB(gb) + " of weights";
-  $("qbar").style.width = Math.min(100, gb / (m.params*2) * 100) + "%";
+  $("q-size").textContent = m.name + " → " + fmtGB(gb) + " on disk/in RAM";
+  $("qbar").style.width = Math.min(100, gb / bpwGB(m, 16) * 100) + "%";
   const qual = $("q-qual"); qual.innerHTML = "quality&nbsp;";
   for(let i=0;i<5;i++){ const d=document.createElement("span"); d.className="qdot"+(i<bi.dots?" on":""); qual.appendChild(d); }
   $("q-note").innerHTML = "<b>"+bi.label+":</b> " + bi.note;
@@ -767,15 +788,20 @@ addEventListener("resize", drawTherm);
 drawTherm();
 
 /* ================= 05 loop stepper ================= */
+// Teaches the FULL ladder: bounce (shape changed → worth a retry) → escalate
+// (shape repeated → tier is out of its depth) → accept at the higher tier.
 const SCRIPT = [
   [0, "[k8s-probe-fix] brief: objective=readiness probe for orders-api · criteria: kubeconform -strict passes · escape hatch: BLOCKED beats guessing"],
   [1, "[k8s-probe-fix] preflight: pressure level 1 (normal) · memory free 41% ≥ floor 30% · ollama up · dispatching local"],
-  [2, "[k8s-probe-fix] attempt 1 → coder (7-8B local, slot 1) · 8K ctx · 34s · 27 tok/s"],
-  [3, "[k8s-probe-fix] gates: k8s=FAIL — kubeconform: /spec/template/spec/containers/0/readinessProbe: httpGet.port required"],
-  [4, "[k8s-probe-fix] verdict: BOUNCE(1) — correction quotes the validator VERBATIM; same tier retries"],
-  [2, "[k8s-probe-fix] attempt 2 → coder · failure shape changed? yes (port added last time) · 28s"],
+  [2, "[k8s-probe-fix] attempt 1 → coder (7-8B local) · 8K ctx · 34s · 27 tok/s"],
+  [3, "[k8s-probe-fix] gates: k8s=FAIL — kubeconform: readinessProbe.httpGet.port required"],
+  [4, "[k8s-probe-fix] verdict: BOUNCE(1) → same tier, correction quotes the validator VERBATIM ('add httpGet.port: 8080')"],
+  [2, "[k8s-probe-fix] attempt 2 → coder · 28s · (retry earns its rung only if the NEXT failure differs)"],
+  [3, "[k8s-probe-fix] gates: k8s=FAIL — kubeconform: readinessProbe.httpGet.port required — SAME failure shape"],
+  [4, "[k8s-probe-fix] verdict: ESCALATE → coder can't see it after 2 tries; hand to heavy (14B, solo) with both failures attached"],
+  [2, "[k8s-probe-fix] attempt 3 → heavy (14B local) · browser closed for RAM · 61s"],
   [3, "[k8s-probe-fix] gates: k8s=PASS — kubeconform strict: 1 resource valid"],
-  [4, "[k8s-probe-fix] verdict: ACCEPT — criteria met with evidence · journaled · tokens spent by orchestrator: ~600 (verdicts only)"]
+  [4, "[k8s-probe-fix] verdict: ACCEPT — criteria met with evidence · journaled · orchestrator tokens: ~700 (verdicts only)"]
 ];
 let loopI = 0;
 function setNode(n){ document.querySelectorAll(".fnode").forEach(el=>el.classList.toggle("active", +el.dataset.n===n)); }
@@ -785,10 +811,13 @@ $("loopstep").addEventListener("click", ()=>{
   setNode(n);
   const d = document.createElement("div"); d.className="jline"; d.textContent = line;
   $("journal").appendChild(d);
-  $("loopwhere").textContent = loopI + " / " + SCRIPT.length + (loopI>=SCRIPT.length ? " — done: quality bought with structure, not model size" : "");
+  const done = loopI>=SCRIPT.length;
+  $("loopwhere").textContent = loopI + " / " + SCRIPT.length + (done ? " — done: quality bought with structure, not model size" : "");
+  if(done){ $("loopstep").disabled = true; $("loopstep").style.opacity = ".5"; }
 });
 $("loopreset").addEventListener("click", ()=>{
   loopI = 0; setNode(-1); $("loopwhere").textContent="";
+  $("loopstep").disabled = false; $("loopstep").style.opacity = "";
   $("journal").innerHTML = "journal · one line per decision — an interrupted session reconstructs from this alone";
 });
 
@@ -822,6 +851,8 @@ const GLOSS = [
   ["k-quants (_K_S/_K_M/_K_L)","Block-wise quantization that spends more bits on weights that matter more. The _M (medium) variant is the standard pick."],
   ["KV cache","Per-token key/value vectors cached during generation so the model doesn't recompute the whole context each step. Grows linearly with context × slots; quantizable to q8_0 for half price."],
   ["GQA (grouped-query attention)","Architecture trick: many query heads share few KV heads, shrinking KV cache 4-8×. Why cache size follows architecture, not parameter count."],
+  ["hybrid attention","2026's KV breakthrough (Qwen3.5, Gemma 4): only a handful of layers use full attention that GROWS the cache with context; the rest use linear/constant-state or sliding-window attention with fixed-size state. Net: long context got cheap — a 9B's per-token KV can be a sixth of a 14B's. It's why the roster's KV table counts 'growing layers', not total layers."],
+  ["sliding-window attention","A layer that only attends to the last N tokens (e.g. 1024), so its KV state is a fixed-size ring buffer rather than growing with context. Gemma 4 uses it on 40 of 48 layers — the ~335 MB 'fixed state' in that model's KV math."],
   ["context window (num_ctx)","How many tokens the model can attend to at once. Every token of it is KV-cache rent, multiplied by parallel slots."],
   ["unified memory","Apple Silicon's single RAM pool shared by CPU+GPU. Great: huge 'VRAM'. Catch: the model and Teams fight for the same gigabytes."],
   ["prefill vs decode","Prefill = reading your prompt (fast, parallel). Decode = writing tokens one by one (what you watch stream). Both quoted in tok/s; decode is the number that matters for agents."],

@@ -8,7 +8,7 @@ ctx="${2:-$(dirname "$df")}"
 json_str() {  # stdin → JSON string literal; must not itself depend on jq
   if command -v jq >/dev/null 2>&1; then jq -Rs .
   elif command -v python3 >/dev/null 2>&1; then python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))'
-  else printf '"%s"' "$(sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr '\n\t' '  ')"
+  else printf '"%s"' "$(sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr '\n\t' '  ' | tr -d '\000-\037')"
   fi
 }
 emit() { printf '{"gate":"docker","status":"%s","detail":%s}\n' "$1" "$(printf '%s' "$2" | json_str)"; }

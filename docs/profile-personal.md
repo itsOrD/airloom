@@ -1,7 +1,8 @@
 # Personal profile — Claude Code Opus 4.8 + hosted and local workers
 
 Same machine class, no IT reservation, and the orchestrator seat is simply
-Claude Code (pin ≥ v2.1.200). Opus 4.8 (1M) conducts; delegation goes down
+Claude Code (pin ≥ v2.1.200 — a few versions past the ~v2.1.196 subagent-model
+fix, for margin). Opus 4.8 (1M) conducts; delegation goes down
 three lanes, cheapest adequate tier first (`policy/orchestrator.md`).
 
 ## Install

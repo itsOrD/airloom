@@ -6,7 +6,10 @@
 # A guard that over-blocks gets disabled; a disabled guard protects nothing.
 # Exit 2 blocks the call; stderr is fed back to the model as the reason.
 set -uo pipefail
-command -v jq >/dev/null 2>&1 || exit 0   # fail open: never brick the session
+# Fail open (never brick the session), but say so on stderr — a silently
+# disabled guard is worse than a noisy one. If jq vanishes (brew upgrade, PATH
+# edit), this line is your only clue the rm/force-push guard is off.
+command -v jq >/dev/null 2>&1 || { echo "airloom guard: jq missing — guard DISABLED for this call" >&2; exit 0; }
 
 input="$(cat)"
 cmd="$(printf '%s' "$input" | jq -r '.tool_input.command // empty' 2>/dev/null)"
